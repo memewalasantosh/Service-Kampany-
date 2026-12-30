@@ -72,10 +72,10 @@ footer{text-align:center;color:#929292;font-size:12px;padding:28px}
     <div class="grid2"><div><label for="customerName">Customer Name</label><input id="customerName" placeholder="Full name" required></div><div><label for="customerMobile">Mobile Number</label><input id="customerMobile" placeholder="10 digit mobile number" inputmode="numeric" pattern="[6-9][0-9]{9}" required></div></div>
     <div class="grid2"><div><label for="customerAddress">Address</label><input id="customerAddress" placeholder="Full address"></div><div><label for="customerArea">Area</label><input id="customerArea" placeholder="Ulwe, Navi Mumbai"></div></div>
     <label for="customerBrand">Water Purifier Brand</label><select id="customerBrand"><option>Aquaguard</option><option>Kent</option><option>Livpure</option><option>Pureit</option><option>AO Smith</option><option>Blue Star</option><option>Kenstar</option><option>Other</option></select>
-    <button id="saveCustomerButton" type="submit">Save Customer</button><div id="appMessage" role="status"></div>
+    <button id="saveCustomerButton" type="submit">Save Customer</button> <button id="cancelCustomerEdit" class="secondary" type="button" hidden>Cancel Edit</button><div id="appMessage" role="status"></div>
    </form>
   </div>
-  <div class="panel"><h3>Customer List</h3><div class="scroll"><table><thead><tr><th>Name</th><th>Mobile</th><th>Area</th><th>Brand</th><th>Added</th></tr></thead><tbody id="customerRows"><tr><td colspan="5">Loading customers…</td></tr></tbody></table></div></div>
+  <div class="panel"><h3>Customer List</h3><label for="customerSearch">Search by name or mobile</label><input id="customerSearch" type="search" placeholder="Type customer name or mobile number"><div class="scroll"><table><thead><tr><th>Name</th><th>Mobile</th><th>Area</th><th>Brand</th><th>Added</th><th>Actions</th></tr></thead><tbody id="customerRows"><tr><td colspan="6">Loading customers…</td></tr></tbody></table></div></div>
  </section>
  <section id="services" hidden><div class="panel"><h3>Service Management</h3><p class="muted">Service history, technician assignment and next-service scheduling are stored in the database. The service-entry screen is not yet implemented in this version.</p><div class="number" id="serviceCountDetail">—</div><span class="muted">Service records</span></div></section>
  <section id="billing" hidden><div class="panel"><h3>Billing & Payments</h3><p class="muted">Invoice and payment data are retained in the database. Billing-entry and payment-management screens are not yet implemented in this version.</p><div class="number" id="invoiceCountDetail">—</div><span class="muted">Invoices</span></div></section>
@@ -91,6 +91,8 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 let currentUser = null;
 let companyId = null;
 let authReady = false;
+let customerCache = [];
+let editingCustomerId = null;
 
 const el = (id) => document.getElementById(id);
 const loginMessage = (message, success=false) => {
@@ -154,25 +156,37 @@ async function refreshDashboard() {
   el("serviceCountDetail").textContent = services;
   el("invoiceCountDetail").textContent = invoices;
 }
-async function loadCustomers() {
-  const { data, error } = await supabase.from("customers")
-    .select("id,name,mobile,address,area,purifier_brand,created_at")
-    .eq("company_id", companyId).order("created_at", { ascending: false }).limit(500);
-  if (error) throw error;
-  const tbody = el("customerRows");
-  tbody.replaceChildren();
-  if (!data?.length) {
-    const tr = document.createElement("tr"), td = document.createElement("td");
-    td.colSpan = 5; td.textContent = "No customers added yet."; tr.append(td); tbody.append(tr); return;
-  }
-  for (const c of data) {
-    const tr = document.createElement("tr");
-    [c.name, c.mobile, c.area || c.address || "—", c.purifier_brand || "—", new Date(c.created_at).toLocaleDateString("en-IN")].forEach(value => {
-      const td = document.createElement("td"); td.textContent = value; tr.append(td);
-    });
-    tbody.append(tr);
+function renderCustomers() {
+  const term=(el("customerSearch")?.value||"").trim().toLowerCase();
+  const data=customerCache.filter(c=>[c.name,c.mobile,c.area,c.address,c.purifier_brand].some(v=>String(v||"").toLowerCase().includes(term)));
+  const tbody=el("customerRows");tbody.replaceChildren();
+  if(!data.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=6;td.textContent=term?"No matching customers found.":"No customers added yet.";tr.append(td);tbody.append(tr);return;}
+  for(const c of data){
+    const tr=document.createElement("tr");
+    [c.name,c.mobile,c.area||c.address||"—",c.purifier_brand||"—",c.created_at?new Date(c.created_at).toLocaleDateString("en-IN"):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.append(td);});
+    const actions=document.createElement("td"),edit=document.createElement("button"),del=document.createElement("button");
+    edit.type="button";edit.className="secondary";edit.textContent="Edit";edit.addEventListener("click",()=>beginEditCustomer(c));
+    del.type="button";del.className="danger";del.textContent="Delete";del.style.marginLeft="6px";del.addEventListener("click",()=>deleteCustomer(c));
+    actions.append(edit,del);tr.append(actions);tbody.append(tr);
   }
 }
+async function loadCustomers(){
+ const {data,error}=await supabase.from("customers").select("id,name,mobile,address,area,purifier_brand,created_at").eq("company_id",companyId).order("created_at",{ascending:false}).limit(500);
+ if(error)throw error;customerCache=data||[];renderCustomers();
+}
+function beginEditCustomer(c){
+ editingCustomerId=c.id;el("customerName").value=c.name||"";el("customerMobile").value=c.mobile||"";el("customerAddress").value=c.address||"";el("customerArea").value=c.area||"";el("customerBrand").value=c.purifier_brand||"Other";
+ el("saveCustomerButton").textContent="Update Customer";el("cancelCustomerEdit").hidden=false;appMessage("Editing "+c.name);el("customerForm").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function cancelCustomerEdit(){editingCustomerId=null;el("customerForm").reset();el("saveCustomerButton").textContent="Save Customer";el("cancelCustomerEdit").hidden=true;appMessage("");}
+async function deleteCustomer(c){
+ if(!window.confirm("Delete customer "+c.name+"? This cannot be undone."))return;
+ try{const {error}=await supabase.from("customers").delete().eq("id",c.id).eq("company_id",companyId);if(error)throw error;if(editingCustomerId===c.id)cancelCustomerEdit();appMessage("Customer deleted.",true);await Promise.all([loadCustomers(),refreshDashboard()]);}
+ catch(error){appMessage(error.message||"Could not delete customer.");}
+}
+el("customerSearch").addEventListener("input",renderCustomers);
+el("cancelCustomerEdit").addEventListener("click",cancelCustomerEdit);
+
 el("loginForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = el("loginButton");
@@ -202,26 +216,16 @@ el("logoutButton").addEventListener("click", async () => {
   await supabase.auth.signOut();
   currentUser = null; companyId = null; showLogin("You have been logged out.");
 });
-el("customerForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  if (!companyId || !currentUser) return;
-  const button = el("saveCustomerButton"); button.disabled = true; button.textContent = "Saving…"; appMessage("");
-  const customer = {
-    company_id: companyId,
-    name: el("customerName").value.trim(),
-    mobile: el("customerMobile").value.trim(),
-    address: el("customerAddress").value.trim() || null,
-    area: el("customerArea").value.trim() || null,
-    purifier_brand: el("customerBrand").value
-  };
-  try {
-    const { error } = await supabase.from("customers").insert(customer);
-    if (error) throw error;
-    el("customerForm").reset();
-    appMessage("Customer saved successfully.", true);
-    await Promise.all([loadCustomers(), refreshDashboard()]);
-  } catch (error) { appMessage(error.message || "Could not save customer."); }
-  finally { button.disabled = false; button.textContent = "Save Customer"; }
+el("customerForm").addEventListener("submit",async(event)=>{
+ event.preventDefault();if(!companyId||!currentUser)return;
+ const button=el("saveCustomerButton");button.disabled=true;button.textContent=editingCustomerId?"Updating…":"Saving…";appMessage("");
+ const wasEditing=Boolean(editingCustomerId);
+ const customer={company_id:companyId,name:el("customerName").value.trim(),mobile:el("customerMobile").value.trim(),address:el("customerAddress").value.trim()||null,area:el("customerArea").value.trim()||null,purifier_brand:el("customerBrand").value};
+ try{
+  const result=wasEditing?await supabase.from("customers").update(customer).eq("id",editingCustomerId).eq("company_id",companyId):await supabase.from("customers").insert(customer);
+  if(result.error)throw result.error;cancelCustomerEdit();appMessage(wasEditing?"Customer updated successfully.":"Customer saved successfully.",true);await Promise.all([loadCustomers(),refreshDashboard()]);
+ }catch(error){appMessage(error.message||"Could not save customer.");}
+ finally{button.disabled=false;button.textContent=editingCustomerId?"Update Customer":"Save Customer";}
 });
 
 supabase.auth.onAuthStateChange((event) => {
