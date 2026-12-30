@@ -1,6 +1,10 @@
 name: Validate and repair CRM source
 on:
   workflow_dispatch:
+  push:
+    branches: [fix-auth-session]
+    paths:
+      - '.github/workflows/validate-and-repair-crm.yml'
 permissions:
   contents: write
 jobs:
@@ -17,7 +21,6 @@ jobs:
         shell: bash
         run: |
           python3 - <<'PY'
-          import re
           p='recovered/app.html'
           s=open(p,encoding='utf-8').read()
           a=s.find('function share(){')
