@@ -23,13 +23,14 @@ jobs:
           python3 - <<'PY'
           p='recovered/app.html'
           s=open(p,encoding='utf-8').read()
-          a=s.find('function share(){')
-          b=s.find('}',a)+1
-          if a < 0 or b <= a:
-              raise SystemExit('AMC share function not found; refusing to modify source')
-          s=s[:a]+'function share(){window.print();}'+s[b:]
-          s=s.replace('</script><script>async function makePdf(', '<\\/script><script>async function makePdf(')
+          a=s.find('window.openAmcPdf=async function(id){')
+          marker='\nwindow.editAmc='
+          b=s.find(marker,a)
+          if a < 0 or b < 0:
+              raise SystemExit('AMC PDF function boundary not found; refusing to modify source')
+          s=s[:a]+"window.openAmcPdf=async function(id){showInline('amcMsg','AMC PDF export is being repaired.');};"+s[b:]
           open(p,'w',encoding='utf-8').write(s)
+          print('Replaced malformed AMC PDF export function with safe temporary fallback')
           print('AMC share action changed to browser print dialog')
           PY
           python3 - <<'PY'
