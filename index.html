@@ -54,7 +54,7 @@ footer{text-align:center;color:#929292;font-size:12px;padding:28px}
 <main>
  <h1 id="welcomeTitle">Business Dashboard</h1><div class="muted">Water Purifier Sales & Service Management</div>
  <nav>
-  <button class="active" data-section="dashboard">Dashboard</button><button data-section="customers">Customers</button><button data-section="services">Services</button><button data-section="billing">Billing</button>
+  <button class="active" data-section="dashboard">Dashboard</button><button data-section="customers">Customers</button><button data-section="technicians">Technicians</button><button data-section="services">Services</button><button data-section="billing">Billing</button>
  </nav>
  <section id="dashboard">
   <div class="cards">
@@ -76,6 +76,16 @@ footer{text-align:center;color:#929292;font-size:12px;padding:28px}
    </form>
   </div>
   <div class="panel"><h3>Customer List</h3><label for="customerSearch">Search by name or mobile</label><input id="customerSearch" type="search" placeholder="Type customer name or mobile number"><div class="scroll"><table><thead><tr><th>Name</th><th>Mobile</th><th>Area</th><th>Brand</th><th>Added</th><th>Actions</th></tr></thead><tbody id="customerRows"><tr><td colspan="6">Loading customers…</td></tr></tbody></table></div></div>
+ </section>
+ <section id="technicians" hidden>
+  <div class="panel"><h3 id="technicianFormTitle">Add Technician</h3>
+   <form id="technicianForm">
+    <div class="grid2"><div><label for="technicianName">Technician Name</label><input id="technicianName" placeholder="Full name" required></div><div><label for="technicianMobile">WhatsApp Mobile Number</label><input id="technicianMobile" placeholder="10 digit mobile number" inputmode="numeric" pattern="[6-9][0-9]{9}" required></div></div>
+    <label for="technicianActive">Status</label><select id="technicianActive"><option value="true">Active</option><option value="false">Inactive</option></select>
+    <button id="saveTechnicianButton" type="submit">Save Technician</button> <button id="cancelTechnicianEdit" class="secondary" type="button" hidden>Cancel Edit</button><div id="technicianMessage" role="status"></div>
+   </form>
+  </div>
+  <div class="panel"><h3>Technician List</h3><label for="technicianSearch">Search technician</label><input id="technicianSearch" type="search" placeholder="Name or mobile number"><div class="scroll"><table><thead><tr><th>Name</th><th>Mobile</th><th>Status</th><th>Actions</th></tr></thead><tbody id="technicianRows"><tr><td colspan="4">Loading technicians…</td></tr></tbody></table></div></div>
  </section>
  <section id="services" hidden>
   <div class="panel">
@@ -177,13 +187,35 @@ async function refreshDashboard() {
 function serviceMessage(message,success=false){el("serviceMessage").textContent=message||"";el("serviceMessage").className=success?"success":"";}
 function dateValue(d){if(!d)return "";return String(d).slice(0,10);}
 function setDefaultServiceDate(){if(!el("serviceDate").value)el("serviceDate").value=new Date().toLocaleDateString("en-CA");}
+let editingTechnicianId=null;
+function technicianMessage(message,success=false){el("technicianMessage").textContent=message||"";el("technicianMessage").className=success?"success":"";}
 async function loadTechnicians(){
- const {data,error}=await supabase.from("technicians").select("id,name,mobile").eq("company_id",companyId).eq("active",true).order("name");
+ const {data,error}=await supabase.from("technicians").select("id,name,mobile,active").eq("company_id",companyId).order("name");
  if(error)throw error;technicianCache=data||[];
  const select=el("serviceTechnician");select.replaceChildren();
  const none=document.createElement("option");none.value="";none.textContent="Unassigned";select.append(none);
- for(const t of technicianCache){const o=document.createElement("option");o.value=t.id;o.textContent=t.name+(t.mobile?" · "+t.mobile:"");select.append(o);}
+ for(const t of technicianCache.filter(x=>x.active)){const o=document.createElement("option");o.value=t.id;o.textContent=t.name+(t.mobile?" · "+t.mobile:"");select.append(o);}
+ renderTechnicians();
 }
+function renderTechnicians(){
+ const term=(el("technicianSearch")?.value||"").trim().toLowerCase();
+ const rows=technicianCache.filter(t=>[t.name,t.mobile].some(v=>String(v||"").toLowerCase().includes(term)));
+ const tbody=el("technicianRows");tbody.replaceChildren();
+ if(!rows.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=4;td.textContent=term?"No matching technicians.":"No technicians added yet.";tr.append(td);tbody.append(tr);return;}
+ for(const t of rows){
+  const tr=document.createElement("tr");[t.name,t.mobile||"—",t.active?"Active":"Inactive"].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.append(td);});
+  const td=document.createElement("td"),edit=document.createElement("button"),del=document.createElement("button");
+  edit.type="button";edit.className="secondary";edit.textContent="Edit";edit.addEventListener("click",()=>beginEditTechnician(t));
+  del.type="button";del.className="danger";del.textContent="Delete";del.addEventListener("click",()=>deleteTechnician(t));
+  td.append(edit,del);tr.append(td);tbody.append(tr);
+ }
+}
+function beginEditTechnician(t){editingTechnicianId=t.id;el("technicianName").value=t.name||"";el("technicianMobile").value=t.mobile||"";el("technicianActive").value=String(Boolean(t.active));el("technicianFormTitle").textContent="Edit Technician";el("saveTechnicianButton").textContent="Update Technician";el("cancelTechnicianEdit").hidden=false;technicianMessage("Editing "+t.name);}
+function cancelTechnicianEdit(){editingTechnicianId=null;el("technicianForm").reset();el("technicianActive").value="true";el("technicianFormTitle").textContent="Add Technician";el("saveTechnicianButton").textContent="Save Technician";el("cancelTechnicianEdit").hidden=true;technicianMessage("");}
+async function deleteTechnician(t){if(!window.confirm("Delete technician "+t.name+"? Existing service history will be retained."))return;const {error}=await supabase.from("technicians").delete().eq("id",t.id).eq("company_id",companyId);if(error){technicianMessage(error.message);return;}if(editingTechnicianId===t.id)cancelTechnicianEdit();technicianMessage("Technician deleted.",true);await loadTechnicians();}
+el("technicianSearch").addEventListener("input",renderTechnicians);
+el("cancelTechnicianEdit").addEventListener("click",cancelTechnicianEdit);
+el("technicianForm").addEventListener("submit",async event=>{event.preventDefault();if(!companyId)return;const button=el("saveTechnicianButton"),wasEditing=Boolean(editingTechnicianId);button.disabled=true;button.textContent=wasEditing?"Updating…":"Saving…";technicianMessage("");const record={company_id:companyId,name:el("technicianName").value.trim(),mobile:el("technicianMobile").value.trim(),active:el("technicianActive").value==="true"};try{const result=wasEditing?await supabase.from("technicians").update(record).eq("id",editingTechnicianId).eq("company_id",companyId):await supabase.from("technicians").insert(record);if(result.error)throw result.error;cancelTechnicianEdit();technicianMessage(wasEditing?"Technician updated.":"Technician added successfully.",true);await loadTechnicians();}catch(error){technicianMessage(error.message||"Could not save technician.");}finally{button.disabled=false;button.textContent=editingTechnicianId?"Update Technician":"Save Technician";}});
 function renderServiceCustomerOptions(selected=""){
  const select=el("serviceCustomer");select.replaceChildren();
  const first=document.createElement("option");first.value="";first.textContent="Select customer";select.append(first);
