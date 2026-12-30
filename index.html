@@ -224,12 +224,12 @@ el("customerForm").addEventListener("submit", async (event) => {
   finally { button.disabled = false; button.textContent = "Save Customer"; }
 });
 
-supabase.auth.onAuthStateChange(async (event, session) => {
+supabase.auth.onAuthStateChange((event) => {
   if (!authReady) return;
-  if (event === "SIGNED_OUT" || !session) { currentUser = null; companyId = null; showLogin(); return; }
-  if (event === "SIGNED_IN" && session.user && !currentUser) {
-    try { await loadWorkspace(session.user); }
-    catch (error) { showLogin(error.message); }
+  if (event === "SIGNED_OUT") {
+    currentUser = null;
+    companyId = null;
+    showLogin();
   }
 });
 const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
