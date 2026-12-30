@@ -28,6 +28,7 @@ footer{text-align:center;color:#929292;font-size:12px;padding:28px}
 @media(min-width:700px){.cards{grid-template-columns:repeat(4,minmax(0,1fr))}main{padding:28px 20px}}
 @media(max-width:520px){header{padding:13px}.brand{font-size:18px}.user-email{display:none}.grid2{grid-template-columns:1fr}.login-card{padding:23px}}
 </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
 </head>
 <body>
 <section id="loginView">
@@ -248,16 +249,40 @@ function renderServices(){
   del.type="button";del.className="danger";del.textContent="Delete";del.addEventListener("click",()=>deleteService(s));
   td.append(edit);
   if(s.technicianMobile){
-   const wa=document.createElement("a");
-   const digits=String(s.technicianMobile).replace(/\D/g,"").replace(/^0+/,"");
-   const phone=digits.length===10?"91"+digits:digits;
-   const message=["Hello "+(s.technicianName||"Technician")+",","A new service job has been assigned to you by Service Kampany.","","Customer: "+(s.customerName||"—"),"Customer Mobile: "+(s.customerMobile||"—"),"Address: "+(s.customerAddress||"—"),"Service: "+(s.service_type||"—"),"Service Date: "+(dateValue(s.service_date)||"—"),"Next Service Due: "+(dateValue(s.next_service_date)||"—"),"Work / Notes: "+(s.description||"—"),"Status: "+(s.status||"pending"),"","Please contact the customer and complete the assigned work.","— Service Kampany"].join("\n");
-   wa.href="https://wa.me/"+phone+"?text="+encodeURIComponent(message);wa.target="_blank";wa.rel="noopener noreferrer";wa.textContent="WhatsApp";
-   wa.style.cssText="display:inline-block;margin:5px;padding:9px 11px;border-radius:8px;background:#dcfce7;color:#166534;font-weight:700;font-size:12px;text-decoration:none";
-   td.append(wa);
+   const wa=document.createElement("button");wa.type="button";wa.textContent="Share Job Card PDF";
+   wa.style.cssText="display:inline-block;margin:5px;padding:9px 11px;border-radius:8px;background:#dcfce7;color:#166534;font-weight:700;font-size:12px";
+   wa.addEventListener("click",()=>shareServiceJobCard(s));td.append(wa);
   }
   del.style.margin="5px";td.append(del);tr.append(td);tbody.append(tr);
  }
+}
+async function shareServiceJobCard(s){
+ const button=event?.currentTarget;
+ try{
+  if(!window.jspdf?.jsPDF)throw new Error("PDF generator is not available. Please refresh and try again.");
+  const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:"mm",format:"a4"});
+  const pageW=210,left=18,right=192;let y=20;
+  doc.setFillColor(244,189,32);doc.rect(0,0,pageW,42,"F");
+  doc.setTextColor(25,25,25);doc.setFont("helvetica","bold");doc.setFontSize(21);doc.text("SERVICE KAMPANY",left,19);
+  doc.setFont("helvetica","normal");doc.setFontSize(9);doc.text("WE PURIFY YOUR WATER",left,26);
+  doc.setFont("helvetica","bold");doc.setFontSize(15);doc.text("SERVICE JOB CARD",left,36);
+  y=55;doc.setFontSize(10);doc.setTextColor(30,30,30);
+  const line=(label,value)=>{doc.setFont("helvetica","bold");doc.text(label,left,y);doc.setFont("helvetica","normal");const lines=doc.splitTextToSize(String(value||"—"),right-68);doc.text(lines,68,y);y+=Math.max(8,lines.length*5+2);if(y>270){doc.addPage();y=20;}};
+  line("Job / Service ID",String(s.id||"").slice(0,8).toUpperCase());
+  doc.setDrawColor(220,220,220);doc.line(left,y-2,right,y-2);y+=5;
+  doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text("TECHNICIAN DETAILS",left,y);y+=9;
+  line("Assigned Technician",s.technicianName);line("Technician Mobile",s.technicianMobile);
+  doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text("CUSTOMER DETAILS",left,y);y+=9;
+  line("Customer Name",s.customerName);line("Customer Mobile",s.customerMobile);line("Service Address",s.customerAddress);
+  doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text("SERVICE DETAILS",left,y);y+=9;
+  line("Service Type",s.service_type);line("Service Date",dateValue(s.service_date));line("Next Service Due",dateValue(s.next_service_date));line("Status",s.status||"pending");line("Service Charge","INR "+Number(s.amount||0).toLocaleString("en-IN"));
+  doc.setFont("helvetica","bold");doc.text("Work / Instructions",left,y);y+=7;doc.setFont("helvetica","normal");const notes=doc.splitTextToSize(String(s.description||"No additional notes"),right-left);doc.text(notes,left,y);y+=notes.length*5+12;
+  if(y>270){doc.addPage();y=20;}doc.setDrawColor(210,210,210);doc.line(left,y,right,y);y+=9;doc.setFont("helvetica","bold");doc.text("Please contact the customer before visiting.",left,y);y+=7;doc.setFont("helvetica","normal");doc.text("Thank you — Service Kampany",left,y);
+  const safeName=String(s.customerName||"Customer").replace(/[^a-z0-9_-]/gi,"_").slice(0,30);const fileName="Service-Kampany-Job-Card-"+safeName+".pdf";
+  const blob=doc.output("blob");const file=new File([blob],fileName,{type:"application/pdf"});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:"Service Kampany Job Card",text:"Service assignment details"});}
+  else{doc.save(fileName);const digits=String(s.technicianMobile||"").replace(/\\D/g,"").replace(/^0+/,"");const phone=digits.length===10?"91"+digits:digits;if(phone.length>=10)window.open("https://wa.me/"+phone+"?text="+encodeURIComponent("Hello "+(s.technicianName||"Technician")+", please find the Service Kampany job card PDF attached."),"_blank","noopener");alert("Job Card PDF downloaded. Attach the downloaded PDF in WhatsApp to send it.");}
+ }catch(error){if(error?.name!=="AbortError")alert(error.message||"Could not create or share the PDF.");}
 }
 async function loadServices(){
  const {data,error}=await supabase.from("service_records").select("id,customer_id,technician_id,service_type,service_date,next_service_date,description,amount,status,created_at").eq("company_id",companyId).order("service_date",{ascending:false}).limit(500);
