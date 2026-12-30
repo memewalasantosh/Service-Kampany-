@@ -76,14 +76,14 @@
 // Public client key only. Never place a service_role or secret key in browser code.
 const SUPABASE_URL='https://otqujisuvhvuiwqmxbkj.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_aRoUCbcJlj3rVzsNzfTyFfYg_tRHw-SUQ';
-const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}});
 const $=id=>document.getElementById(id);function show(view){['loginView','signupView','forgotView'].forEach(x=>$(x).classList.toggle('hidden',x!==view));}
 function message(id,txt){$(id).textContent=txt;$(id).style.display='block'}function clearMsg(id){$(id).style.display='none'}
 $('showSignup').onclick=()=>show('signupView');$('showLogin').onclick=()=>show('loginView');$('backLogin').onclick=()=>show('loginView');$('forgotBtn').onclick=()=>show('forgotView');
 async function handleLogin(){const btn=$('loginBtn');if(btn.disabled)return;clearMsg('loginMsg');const email=$('loginEmail').value.trim();const password=$('loginPassword').value;if(!email||!password){message('loginMsg','Please enter your email address and password.');return;}btn.disabled=true;btn.textContent='Signing in…';try{const result=await db.auth.signInWithPassword({email,password});if(result.error){message('loginMsg',result.error.message);return;}if(!result.data||!result.data.session){message('loginMsg','Sign-in did not return a session. Please check your email confirmation or reset your password.');return;}await refresh();if(!$('appPanel').classList.contains('hidden')&&$('authPanel').classList.contains('hidden'))return;message('loginMsg','Signed in, but workspace could not be opened. Please try refreshing the page.');}catch(e){message('loginMsg','Login could not connect: '+(e&&e.message?e.message:'Please check your internet connection and try again.'));}finally{btn.disabled=false;btn.textContent='Log in';}}$('loginForm').addEventListener('submit',function(e){e.preventDefault();handleLogin();});$('loginBtn').addEventListener('click',function(e){e.preventDefault();handleLogin();});window.addEventListener('error',function(e){const box=$('loginMsg');if(box){message('loginMsg','Page error: '+(e.message||'JavaScript could not start. Please reload the page.'));}});window.addEventListener('unhandledrejection',function(e){const box=$('loginMsg');if(box){const reason=e.reason;message('loginMsg','Login error: '+(reason&&reason.message?reason.message:String(reason||'Unknown error')));}});$('loginPassword').addEventListener('keydown',e=>{if(e.key==='Enter')handleLogin();});$('loginEmail').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginPassword').focus();});
 $('signupBtn').onclick=async()=>{clearMsg('signupMsg');$('signupBtn').disabled=true;const {data,error}=await db.auth.signUp({email:$('signupEmail').value.trim(),password:$('signupPassword').value});$('signupBtn').disabled=false;if(error)return message('signupMsg',error.message);message('signupMsg',data.session?'Account created. Opening setup…':'Account created. Please check your inbox and confirm your email, then log in.');if(data.session)await refresh();};
 $('resetBtn').onclick=async()=>{clearMsg('forgotMsg');const {error}=await db.auth.resetPasswordForEmail($('forgotEmail').value.trim());message('forgotMsg',error?error.message:'If the email is registered, a password reset link has been sent.');};
-$('logoutBtn').onclick=async()=>{await db.auth.signOut();$('appPanel').classList.add('hidden');$('authPanel').classList.remove('hidden');show('loginView');};
+$('logoutBtn').onclick=async()=>{await db.auth.signOut({scope:'local'});$('appPanel').classList.add('hidden');$('authPanel').classList.remove('hidden');show('loginView');};
 let activeCompanyId=null,activeCompany=null;async function refresh(){const {data:{user}}=await db.auth.getUser();if(!user){$('appPanel').classList.add('hidden');$('authPanel').classList.remove('hidden');return;}$('authPanel').classList.add('hidden');$('appPanel').classList.remove('hidden');const {data:companies,error}=await db.from('companies').select('id,name,business_phone,business_email,business_address,business_area,business_type,onboarding_completed').order('created_at',{ascending:true}).limit(1);if(error){message('appMsg','Could not load workspace: '+error.message);return;}if(!companies||!companies.length){$('onboard').classList.remove('hidden');$('dashboard').classList.add('hidden');return;}const c=companies[0];activeCompany=c;activeCompanyId=c.id;if(!c.onboarding_completed){$('onboard').classList.remove('hidden');$('dashboard').classList.add('hidden');$('bizName').value=c.name||'';return;}$('onboard').classList.add('hidden');$('dashboard').classList.remove('hidden');$('hello').textContent='Welcome to your dashboard';$('businessLabel').textContent=c.name;$('topBusinessName').textContent=c.name;const [cu,se]=await Promise.all([db.from('customers').select('id',{count:'exact',head:true}).eq('company_id',c.id),db.from('service_records').select('id',{count:'exact',head:true}).eq('company_id',c.id)]);$('customerCount').textContent=cu.count??0;$('serviceCount').textContent=se.count??0;await loadWorkspaceData();}
 
 function esc(v){return String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
@@ -304,6 +304,32 @@ refresh();
  const loaders={'crm-suppliers':loadSuppliers,'crm-purchases':loadPurchases,'crm-expenses':loadExpenses,'crm-reports':loadReports,'crm-jobcards':loadJobCards,'crm-whatsapp':loadWhatsApp,'crm-backups':async()=>{}};
  document.querySelectorAll('[data-page]').forEach(b=>{const old=b.onclick;b.addEventListener('click',()=>{const f=loaders[b.dataset.page];if(f&&activeCompanyId)f().catch(e=>console.error(e));});});
  $('reportRefresh').onclick=()=>loadReports().catch(e=>showInline('reportNotes',e.message));
+
+// Restore only this browser's saved Supabase session on app startup.
+db.auth.getSession().then(async({data,error})=>{
+  if(error){
+    try{await db.auth.signOut({scope:'local'});}catch(_){}
+    $('appPanel').classList.add('hidden');
+    $('authPanel').classList.remove('hidden');
+    show('loginView');
+    message('loginMsg','Your saved login expired. Please sign in again.');
+    return;
+  }
+  if(data&&data.session){
+    try{await refresh();}
+    catch(e){
+      $('appPanel').classList.add('hidden');
+      $('authPanel').classList.remove('hidden');
+      show('loginView');
+      message('loginMsg','Could not restore your session. Please sign in again.');
+    }
+  }
+}).catch(()=>{
+  $('appPanel').classList.add('hidden');
+  $('authPanel').classList.remove('hidden');
+  show('loginView');
+});
+
 })();
 
 </script>
