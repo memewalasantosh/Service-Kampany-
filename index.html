@@ -105,7 +105,10 @@ let currentUser = null;
 let companyId = null;
 let authReady = false;
 let customerCache = [];
-let editingCustomerId = null;\nlet technicianCache = [];\nlet serviceCache = [];\nlet editingServiceId = null;
+let editingCustomerId = null;
+let technicianCache = [];
+let serviceCache = [];
+let editingServiceId = null;
 
 const el = (id) => document.getElementById(id);
 const loginMessage = (message, success=false) => {
@@ -251,7 +254,7 @@ function renderCustomers() {
 }
 async function loadCustomers(){
  const {data,error}=await supabase.from("customers").select("id,name,mobile,address,area,purifier_brand,created_at").eq("company_id",companyId).order("created_at",{ascending:false}).limit(500);
- if(error)throw error;customerCache=data||[];renderCustomers();
+ if(error)throw error;customerCache=data||[];renderCustomers();if(el("serviceCustomer"))renderServiceCustomerOptions();
 }
 function beginEditCustomer(c){
  editingCustomerId=c.id;el("customerName").value=c.name||"";el("customerMobile").value=c.mobile||"";el("customerAddress").value=c.address||"";el("customerArea").value=c.area||"";el("customerBrand").value=c.purifier_brand||"Other";
