@@ -28,6 +28,7 @@ jobs:
           if a < 0 or b <= a:
               raise SystemExit('AMC share function not found; refusing to modify source')
           s=s[:a]+'function share(){window.print();}'+s[b:]
+          s=s.replace('</script><script>async function makePdf(', '<\\/script><script>async function makePdf(')
           open(p,'w',encoding='utf-8').write(s)
           print('AMC share action changed to browser print dialog')
           PY
