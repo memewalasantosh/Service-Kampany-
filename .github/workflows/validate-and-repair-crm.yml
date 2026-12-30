@@ -25,7 +25,8 @@ jobs:
           python3 - <<'PY'
           p='recovered/app.html'
           s=open(p,encoding='utf-8').read()
-          # Preserve the application's AMC implementation; never overwrite it with a placeholder.\n          client_old='const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);'
+          # Preserve the application's AMC implementation; never overwrite it with a placeholder.
+          client_old='const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);'
           client_new="const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}});"
           if client_old in s:
               s=s.replace(client_old,client_new,1)
