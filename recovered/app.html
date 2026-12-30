@@ -343,31 +343,6 @@ db.auth.getSession().then(async({data,error})=>{
 });
 
 
-  // Restore this browser's saved Supabase session on app startup.
-  db.auth.getSession().then(async({data,error})=>{
-    if(error){
-      try{await db.auth.signOut({scope:'local'});}catch(_){}
-      $('appPanel').classList.add('hidden');
-      $('authPanel').classList.remove('hidden');
-      show('loginView');
-      message('loginMsg','Your saved login expired. Please sign in again.');
-      return;
-    }
-    if(data&&data.session){
-      try{await refresh();}
-      catch(e){
-        $('appPanel').classList.add('hidden');
-        $('authPanel').classList.remove('hidden');
-        show('loginView');
-        message('loginMsg','Could not restore your session. Please sign in again.');
-      }
-    }
-  }).catch(()=>{
-    $('appPanel').classList.add('hidden');
-    $('authPanel').classList.remove('hidden');
-    show('loginView');
-  });
-
 })();
 
 </script>
