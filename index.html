@@ -257,7 +257,6 @@ function renderServices(){
  }
 }
 async function shareServiceJobCard(s){
- const button=event?.currentTarget;
  try{
   if(!window.jspdf?.jsPDF)throw new Error("PDF generator is not available. Please refresh and try again.");
   const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:"mm",format:"a4"});
