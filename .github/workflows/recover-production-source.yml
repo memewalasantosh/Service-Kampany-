@@ -1,8 +1,5 @@
 name: Recover production CRM source
 on:
-  push:
-    branches:
-      - fix-auth-session
   workflow_dispatch:
 permissions:
   contents: write
