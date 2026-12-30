@@ -1,165 +1,244 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#f4bd20">
 <title>Service Kampany CRM</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#f6f7f9;color:#242424}
-header{background:#fff;padding:18px 20px;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center}
-.brand{font-size:21px;font-weight:800}
-.brand span{color:#e3ad16}
-.sub{font-size:11px;color:#777;margin-top:5px}
-main{max-width:1100px;margin:auto;padding:22px 16px}
-h2{margin:5px 0;font-size:24px}
-.muted{color:#777;font-size:13px}
-.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:22px 0}
-.card{background:white;border:1px solid #eee;border-radius:13px;padding:17px}
-.card small{color:#777}
-.number{font-size:27px;font-weight:bold;margin-top:12px}
-.yellow{color:#d49c00}
-.panel{background:#fff;border:1px solid #eee;border-radius:13px;padding:17px;margin-top:18px}
-.panel h3{margin:0 0 15px}
-button{background:#e8b51e;color:#171717;border:0;border-radius:8px;padding:11px 15px;font-weight:bold;cursor:pointer}
-button.secondary{background:#f2f2f2}
-input,select{width:100%;padding:12px;border:1px solid #ddd;border-radius:8px;margin:7px 0 13px;font-size:14px}
-label{font-size:13px;font-weight:bold}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{text-align:left;padding:12px 8px;border-bottom:1px solid #eee}
-th{color:#777}
-.scroll{overflow-x:auto}
-nav{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
-nav button{font-size:12px}
-nav button.active{background:#242424;color:white}
-#message{color:#178344;font-size:13px;margin-top:10px}
-footer{text-align:center;color:#888;font-size:12px;padding:30px}
-@media(min-width:650px){.cards{grid-template-columns:repeat(4,1fr)}}
+:root{--yellow:#f4bd20;--ink:#202124;--muted:#6b7280;--line:#e8e8e8;--bg:#f6f7f9}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink)}
+button,input,select{font:inherit}button{border:0;border-radius:9px;padding:12px 16px;background:var(--yellow);color:#171717;font-weight:700;cursor:pointer}button:disabled{opacity:.6;cursor:wait}
+input,select{width:100%;padding:13px;border:1px solid #d9dce1;border-radius:9px;background:#fff;margin:7px 0 14px;font-size:15px}
+label{font-size:13px;font-weight:700}.muted{color:var(--muted);font-size:13px}.brand{font-weight:900;font-size:22px;letter-spacing:.2px}.brand span{color:#c18b00}.tag{font-size:10px;letter-spacing:1.6px;color:var(--muted);margin-top:4px}
+#loginView{min-height:100vh;display:grid;place-items:center;padding:22px;background:linear-gradient(145deg,#fff9e6,#f5f6f8 55%)}
+.login-card{width:min(100%,420px);background:#fff;border:1px solid #eee;border-radius:18px;padding:28px;box-shadow:0 18px 55px #1f29370d}
+.login-card .brand{margin-bottom:3px}.login-card h1{font-size:24px;margin:28px 0 6px}.login-card button{width:100%;margin-top:4px}
+.link-btn{background:none;color:#8a6500;padding:10px 0;text-decoration:underline;width:auto}
+#loginMessage,#appMessage{min-height:18px;color:#b42318;font-size:13px;margin-top:9px;white-space:pre-wrap}
+header{background:#fff;padding:16px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.header-right{display:flex;align-items:center;gap:10px}.user-email{font-size:12px;color:var(--muted);max-width:190px;overflow:hidden;text-overflow:ellipsis}
+main{max-width:1120px;margin:auto;padding:22px 16px}h1{font-size:25px;margin:5px 0}h2{font-size:22px;margin:6px 0}.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:20px 0}
+.card,.panel{background:#fff;border:1px solid var(--line);border-radius:13px;padding:17px}.card small{color:var(--muted)}.number{font-size:27px;font-weight:800;margin-top:10px}.yellow{color:#b98200}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}nav button{font-size:12px;padding:10px 13px}nav button.active{background:#242424;color:#fff}
+.panel{margin-top:16px}.panel h3{margin:0 0 14px;font-size:17px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px;min-width:500px}th,td{text-align:left;padding:12px 8px;border-bottom:1px solid #eee}th{color:var(--muted)}
+.secondary{background:#f0f1f3}.danger{background:#fff0ee;color:#a32b20}.success{color:#167647!important}
+footer{text-align:center;color:#929292;font-size:12px;padding:28px}
+[hidden]{display:none!important}
+@media(min-width:700px){.cards{grid-template-columns:repeat(4,minmax(0,1fr))}main{padding:28px 20px}}
+@media(max-width:520px){header{padding:13px}.brand{font-size:18px}.user-email{display:none}.grid2{grid-template-columns:1fr}.login-card{padding:23px}}
 </style>
 </head>
 <body>
-<header>
- <div>
-  <div class="brand">SERVICE <span>KAMPANY</span></div>
-  <div class="sub">WE PURIFY YOUR WATER</div>
+<section id="loginView">
+ <div class="login-card">
+  <div class="brand">SERVICE <span>KAMPANY</span></div><div class="tag">WE PURIFY YOUR WATER</div>
+  <h1>Admin Login</h1><p class="muted">Sign in to manage your water purifier service business.</p>
+  <form id="loginForm">
+   <label for="loginEmail">Email address</label>
+   <input id="loginEmail" type="email" autocomplete="username" value="servicekampany6@gmail.com" required>
+   <label for="loginPassword">Password</label>
+   <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+   <button id="loginButton" type="submit">Sign In</button>
+  </form>
+  <button class="link-btn" id="forgotButton" type="button">Forgot password?</button>
+  <div id="loginMessage" role="status"></div>
+  <p class="muted">Use the admin email registered in this CRM. New account registration is disabled.</p>
  </div>
- <button onclick="showSection('customers')">+ Customer</button>
+</section>
+<div id="appView" hidden>
+<header>
+ <div><div class="brand">SERVICE <span>KAMPANY</span></div><div class="tag">WE PURIFY YOUR WATER</div></div>
+ <div class="header-right"><span class="user-email" id="userEmail"></span><button class="secondary" id="logoutButton">Log out</button></div>
 </header>
 <main>
- <h2>Business Dashboard</h2>
- <div class="muted">Water Purifier Sales & Service Management</div>
+ <h1 id="welcomeTitle">Business Dashboard</h1><div class="muted">Water Purifier Sales & Service Management</div>
  <nav>
-  <button class="active" onclick="showSection('dashboard',this)">Dashboard</button>
-  <button onclick="showSection('customers',this)">Customers</button>
-  <button onclick="showSection('services',this)">Services</button>
-  <button onclick="showSection('billing',this)">Billing</button>
+  <button class="active" data-section="dashboard">Dashboard</button><button data-section="customers">Customers</button><button data-section="services">Services</button><button data-section="billing">Billing</button>
  </nav>
-
  <section id="dashboard">
   <div class="cards">
-   <div class="card"><small>Total Customers</small><div class="number" id="total">0</div></div>
-   <div class="card"><small>Service Records</small><div class="number yellow">0</div></div>
-   <div class="card"><small>Pending Payments</small><div class="number">₹0</div></div>
-   <div class="card"><small>Active AMC</small><div class="number">0</div></div>
+   <div class="card"><small>Total Customers</small><div class="number" id="totalCustomers">—</div></div>
+   <div class="card"><small>Service Records</small><div class="number yellow" id="totalServices">—</div></div>
+   <div class="card"><small>Invoices</small><div class="number" id="totalInvoices">—</div></div>
+   <div class="card"><small>Active AMC</small><div class="number" id="totalAmc">—</div></div>
   </div>
-  <div class="panel">
-   <h3>Welcome to Service Kampany CRM</h3>
-   <p class="muted">Manage your customers, RO services, filter replacement, AMC and billing from one place.</p>
-   <button onclick="showSection('customers')">Add Your First Customer</button>
-  </div>
+  <div class="panel"><h3>Welcome to Service Kampany CRM</h3><p class="muted">Your account is securely connected. Customer records are loaded from the CRM database.</p><button data-go="customers">+ Add Customer</button></div>
  </section>
-
  <section id="customers" hidden>
   <div class="panel">
    <h3>Add New Customer</h3>
    <form id="customerForm">
-    <label>Customer Name</label>
-    <input id="name" placeholder="Enter full name" required>
-    <label>Mobile Number</label>
-    <input id="phone" placeholder="10 digit mobile number" inputmode="numeric" pattern="[6-9][0-9]{9}" required>
-    <label>Address / Area</label>
-    <input id="address" placeholder="Ulwe, Navi Mumbai" required>
-    <label>Water Purifier Brand</label>
-    <select id="brand">
-     <option>Aquaguard</option><option>Kent</option><option>Livpure</option>
-     <option>Pureit</option><option>AO Smith</option><option>Blue Star</option>
-     <option>Other</option>
-    </select>
-    <button type="submit">Save Customer</button>
-    <div id="message"></div>
+    <div class="grid2"><div><label for="customerName">Customer Name</label><input id="customerName" placeholder="Full name" required></div><div><label for="customerMobile">Mobile Number</label><input id="customerMobile" placeholder="10 digit mobile number" inputmode="numeric" pattern="[6-9][0-9]{9}" required></div></div>
+    <div class="grid2"><div><label for="customerAddress">Address</label><input id="customerAddress" placeholder="Full address"></div><div><label for="customerArea">Area</label><input id="customerArea" placeholder="Ulwe, Navi Mumbai"></div></div>
+    <label for="customerBrand">Water Purifier Brand</label><select id="customerBrand"><option>Aquaguard</option><option>Kent</option><option>Livpure</option><option>Pureit</option><option>AO Smith</option><option>Blue Star</option><option>Kenstar</option><option>Other</option></select>
+    <button id="saveCustomerButton" type="submit">Save Customer</button><div id="appMessage" role="status"></div>
    </form>
   </div>
-  <div class="panel">
-   <h3>Customer List</h3>
-   <div class="scroll">
-    <table>
-     <thead><tr><th>Name</th><th>Mobile</th><th>Area</th><th>Brand</th></tr></thead>
-     <tbody id="customerRows"><tr><td colspan="4">No customers added yet.</td></tr></tbody>
-    </table>
-   </div>
-  </div>
+  <div class="panel"><h3>Customer List</h3><div class="scroll"><table><thead><tr><th>Name</th><th>Mobile</th><th>Area</th><th>Brand</th><th>Added</th></tr></thead><tbody id="customerRows"><tr><td colspan="5">Loading customers…</td></tr></tbody></table></div></div>
  </section>
-
- <section id="services" hidden>
-  <div class="panel">
-   <h3>Service Management</h3>
-   <p class="muted">Service history, filter changes, technician assignments and next service dates will be added in the next development phase.</p>
-  </div>
- </section>
-
- <section id="billing" hidden>
-  <div class="panel">
-   <h3>Billing & Payments</h3>
-   <p class="muted">Invoices, quotations, payment tracking and AMC billing will be added in the next development phase.</p>
-  </div>
- </section>
+ <section id="services" hidden><div class="panel"><h3>Service Management</h3><p class="muted">Service history, technician assignment and next-service scheduling are stored in the database. The service-entry screen is not yet implemented in this version.</p><div class="number" id="serviceCountDetail">—</div><span class="muted">Service records</span></div></section>
+ <section id="billing" hidden><div class="panel"><h3>Billing & Payments</h3><p class="muted">Invoice and payment data are retained in the database. Billing-entry and payment-management screens are not yet implemented in this version.</p><div class="number" id="invoiceCountDetail">—</div><span class="muted">Invoices</span></div></section>
 </main>
 <footer>© 2026 Service Kampany | We Purify Your Water</footer>
-<script>
-let customers=[];
-function showSection(id,btn){
- document.querySelectorAll('main section').forEach(s=>s.hidden=true);
- document.getElementById(id).hidden=false;
- document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
- if(btn)btn.classList.add('active');
-}
-document.getElementById('customerForm').addEventListener('submit',function(e){
- e.preventDefault();
- const c={
- name:document.getElementById('name').value.trim(),
- phone:document.getElementById('phone').value.trim(),
- address:document.getElementById('address').value.trim(),
- brand:document.getElementById('brand').value
- };
- customers.push(c);
- document.getElementById('total').textContent=customers.length;
- document.getElementById('customerRows').innerHTML=customers.map(x=>
- '<tr><td></td><td></td><td></td><td></td></tr>'
- ).join('');
- const rows=document.getElementById('customerRows').querySelectorAll('tr');
- customers.forEach((x,i)=>{
- rows[i].children[0].textContent=x.name;
- rows[i].children[1].textContent=x.phone;
- rows[i].children[2].textContent=x.address;
- rows[i].children[3].textContent=x.brand;
- });
- this.reset();
- document.getElementById('message').textContent='Customer added successfully!';
-});
-// SERVICE KAMPANY SUPABASE CONNECTION
-const SUPABASE_URL = "https://otqujisuvhvuiwqmxbkj.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_aRoUCbcJljzVsNzfTyFfYg_tRHw-SUQ";
+</div>
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 
-const supabaseReady = import(
-  "https://esm.sh/@supabase/supabase-js@2"
-).then(({ createClient }) => {
-  window.supabaseClient = createClient(
-    SUPABASE_URL,
-    SUPABASE_ANON_KEY
-  );
-  console.log("Supabase client initialized");
+const SUPABASE_URL = "https://otqujisuvhvuiwqmxbkj.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_aRoUCbcJljzVsNzfTyFfYg_tRHw-SUQ";
+const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+let currentUser = null;
+let companyId = null;
+let authReady = false;
+
+const el = (id) => document.getElementById(id);
+const loginMessage = (message, success=false) => {
+  el("loginMessage").textContent = message || "";
+  el("loginMessage").className = success ? "success" : "";
+};
+const appMessage = (message, success=false) => {
+  el("appMessage").textContent = message || "";
+  el("appMessage").className = success ? "success" : "";
+};
+function showLogin(message="") {
+  el("loginView").hidden = false;
+  el("appView").hidden = true;
+  if (message) loginMessage(message);
+}
+function showApp() {
+  el("loginView").hidden = true;
+  el("appView").hidden = false;
+  el("userEmail").textContent = currentUser?.email || "";
+}
+function showSection(id) {
+  document.querySelectorAll("main section").forEach(s => s.hidden = true);
+  el(id).hidden = false;
+  document.querySelectorAll("nav button[data-section]").forEach(b => b.classList.toggle("active", b.dataset.section === id));
+}
+document.querySelectorAll("nav button[data-section]").forEach(b => b.addEventListener("click", () => showSection(b.dataset.section)));
+document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => showSection(b.dataset.go)));
+
+async function loadWorkspace(user) {
+  currentUser = user;
+  const { data: membership, error: memberError } = await supabase
+    .from("company_members").select("company_id, role").eq("user_id", user.id).maybeSingle();
+  if (memberError) throw memberError;
+  if (!membership?.company_id) throw new Error("This login is not linked to a company workspace. Please contact the CRM administrator.");
+  companyId = membership.company_id;
+  const { data: company, error: companyError } = await supabase
+    .from("companies").select("id,name").eq("id", companyId).maybeSingle();
+  if (companyError) throw companyError;
+  if (!company) throw new Error("Your company workspace could not be found.");
+  el("welcomeTitle").textContent = company.name + " Dashboard";
+  showApp();
+  await refreshDashboard();
+  await loadCustomers();
+}
+
+async function countRows(table, extraQuery) {
+  let query = supabase.from(table).select("id", { count: "exact", head: true }).eq("company_id", companyId);
+  if (extraQuery) query = extraQuery(query);
+  const { count, error } = await query;
+  if (error) throw error;
+  return count ?? 0;
+}
+async function refreshDashboard() {
+  const [customers, services, invoices, amc] = await Promise.all([
+    countRows("customers"), countRows("service_records"), countRows("invoices"), countRows("amc_contracts", q => q.eq("status","active"))
+  ]);
+  el("totalCustomers").textContent = customers;
+  el("totalServices").textContent = services;
+  el("totalInvoices").textContent = invoices;
+  el("totalAmc").textContent = amc;
+  el("serviceCountDetail").textContent = services;
+  el("invoiceCountDetail").textContent = invoices;
+}
+async function loadCustomers() {
+  const { data, error } = await supabase.from("customers")
+    .select("id,name,mobile,address,area,purifier_brand,created_at")
+    .eq("company_id", companyId).order("created_at", { ascending: false }).limit(500);
+  if (error) throw error;
+  const tbody = el("customerRows");
+  tbody.replaceChildren();
+  if (!data?.length) {
+    const tr = document.createElement("tr"), td = document.createElement("td");
+    td.colSpan = 5; td.textContent = "No customers added yet."; tr.append(td); tbody.append(tr); return;
+  }
+  for (const c of data) {
+    const tr = document.createElement("tr");
+    [c.name, c.mobile, c.area || c.address || "—", c.purifier_brand || "—", new Date(c.created_at).toLocaleDateString("en-IN")].forEach(value => {
+      const td = document.createElement("td"); td.textContent = value; tr.append(td);
+    });
+    tbody.append(tr);
+  }
+}
+el("loginForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = el("loginButton");
+  button.disabled = true; button.textContent = "Signing in…"; loginMessage("");
+  const email = el("loginEmail").value.trim();
+  const password = el("loginPassword").value;
+  try {
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    await loadWorkspace(data.user);
+  } catch (error) {
+    await supabase.auth.signOut();
+    showLogin(error.message || "Unable to sign in. Please check your email and password.");
+  } finally {
+    button.disabled = false; button.textContent = "Sign In";
+  }
 });
+el("forgotButton").addEventListener("click", async () => {
+  const email = el("loginEmail").value.trim();
+  if (!email) { loginMessage("Enter your email address first."); return; }
+  loginMessage("Sending password reset email…");
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
+  if (error) loginMessage(error.message);
+  else loginMessage("If this email is registered, a password reset link has been sent.", true);
+});
+el("logoutButton").addEventListener("click", async () => {
+  await supabase.auth.signOut();
+  currentUser = null; companyId = null; showLogin("You have been logged out.");
+});
+el("customerForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!companyId || !currentUser) return;
+  const button = el("saveCustomerButton"); button.disabled = true; button.textContent = "Saving…"; appMessage("");
+  const customer = {
+    company_id: companyId,
+    name: el("customerName").value.trim(),
+    mobile: el("customerMobile").value.trim(),
+    address: el("customerAddress").value.trim() || null,
+    area: el("customerArea").value.trim() || null,
+    purifier_brand: el("customerBrand").value
+  };
+  try {
+    const { error } = await supabase.from("customers").insert(customer);
+    if (error) throw error;
+    el("customerForm").reset();
+    appMessage("Customer saved successfully.", true);
+    await Promise.all([loadCustomers(), refreshDashboard()]);
+  } catch (error) { appMessage(error.message || "Could not save customer."); }
+  finally { button.disabled = false; button.textContent = "Save Customer"; }
+});
+
+supabase.auth.onAuthStateChange(async (event, session) => {
+  if (!authReady) return;
+  if (event === "SIGNED_OUT" || !session) { currentUser = null; companyId = null; showLogin(); return; }
+  if (event === "SIGNED_IN" && session.user && !currentUser) {
+    try { await loadWorkspace(session.user); }
+    catch (error) { showLogin(error.message); }
+  }
+});
+const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+authReady = true;
+if (sessionError) showLogin(sessionError.message);
+else if (sessionData.session?.user) {
+  try { await loadWorkspace(sessionData.session.user); }
+  catch (error) { await supabase.auth.signOut(); showLogin(error.message); }
+} else showLogin();
 </script>
 </body>
 </html>
