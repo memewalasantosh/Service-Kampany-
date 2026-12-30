@@ -118,6 +118,7 @@ footer{text-align:center;color:#929292;font-size:12px;padding:28px}
   <div class="panel"><h3 id="invoiceFormTitle">Create Invoice</h3>
    <form id="invoiceForm">
     <div class="grid2"><div><label for="invoiceCustomer">Customer</label><select id="invoiceCustomer" required><option value="">Select customer</option></select></div><div><label for="invoiceNumber">Invoice Number</label><input id="invoiceNumber" required placeholder="SK-2026-001"></div></div>
+    <div id="invoiceCustomerPreview" class="muted" style="padding:10px 12px;background:#fff9e6;border:1px solid #f3df9e;border-radius:9px;margin:0 0 12px">Customer details will appear here after selection.</div>
     <div class="grid2"><div><label for="invoiceDate">Invoice Date</label><input id="invoiceDate" type="date" required></div><div><label for="invoiceDueDate">Due Date</label><input id="invoiceDueDate" type="date"></div></div>
     <label for="invoiceDescription">Item / Service Description</label><input id="invoiceDescription" required placeholder="RO service / Filter replacement">
     <div class="grid2"><div><label for="invoiceQty">Quantity</label><input id="invoiceQty" type="number" min="0.01" step="0.01" value="1" required></div><div><label for="invoiceRate">Unit Price (INR)</label><input id="invoiceRate" type="number" min="0.01" step="0.01" value="" placeholder="Enter unit price" required></div></div>
