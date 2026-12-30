@@ -152,6 +152,9 @@ async function loadWorkspace(user) {
   showApp();
   await refreshDashboard();
   await loadCustomers();
+  await loadTechnicians();
+  await loadServices();
+  setDefaultServiceDate();
 }
 
 async function countRows(table, extraQuery) {
