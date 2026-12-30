@@ -5,6 +5,8 @@ on:
     branches: [fix-auth-session]
     paths:
       - '.github/workflows/validate-and-repair-crm.yml'
+      - 'recovered/app.html'
+      - 'index.html'
 permissions:
   contents: write
 jobs:
