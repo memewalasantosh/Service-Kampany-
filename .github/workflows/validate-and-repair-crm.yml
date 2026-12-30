@@ -32,6 +32,46 @@ jobs:
           open(p,'w',encoding='utf-8').write(s)
           print('Replaced malformed AMC PDF export function with safe temporary fallback')
           print('AMC share action changed to browser print dialog')
+          client_old='const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);'
+          client_new="const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}});"
+          if client_old in s:
+              s=s.replace(client_old,client_new,1)
+          elif client_new not in s:
+              raise SystemExit('Supabase client initialization not found')
+          s=s.replace("await db.auth.signOut();$('appPanel')", "await db.auth.signOut({scope:'local'});$('appPanel')",1)
+          startup="""
+          // Restore only this browser's saved Supabase session on app startup.
+          db.auth.getSession().then(async({data,error})=>{
+            if(error){
+              try{await db.auth.signOut({scope:'local'});}catch(_){}
+              $('appPanel').classList.add('hidden');
+              $('authPanel').classList.remove('hidden');
+              show('loginView');
+              message('loginMsg','Your saved login expired. Please sign in again.');
+              return;
+            }
+            if(data&&data.session){
+              try{await refresh();}
+              catch(e){
+                $('appPanel').classList.add('hidden');
+                $('authPanel').classList.remove('hidden');
+                show('loginView');
+                message('loginMsg','Could not restore your session. Please sign in again.');
+              }
+            }
+          }).catch(()=>{
+            $('appPanel').classList.add('hidden');
+            $('authPanel').classList.remove('hidden');
+            show('loginView');
+          });
+          """
+          end_marker='\n})();\n\n</script>'
+          if startup.strip() not in s:
+              if end_marker not in s:
+                  raise SystemExit('Main app script ending not found')
+              s=s.replace(end_marker,'\n'+startup+end_marker,1)
+          open(p,'w',encoding='utf-8').write(s)
+          print('Added safe browser session restoration and local-only logout')
           PY
           python3 - <<'PY'
           import re
