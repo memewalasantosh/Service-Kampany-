@@ -1,0 +1,50 @@
+name: Validate and repair CRM source
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix-auth-session
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Repair AMC share action and validate inline scripts
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import re
+          p='recovered/app.html'
+          s=open(p,encoding='utf-8').read()
+          a=s.find('function share(){')
+          b=s.find('}',a)+1
+          if a < 0 or b <= a:
+              raise SystemExit('AMC share function not found; refusing to modify source')
+          s=s[:a]+'function share(){window.print();}'+s[b:]
+          open(p,'w',encoding='utf-8').write(s)
+          print('AMC share action changed to browser print dialog')
+          PY
+          python3 - <<'PY'
+          import re
+          s=open('recovered/app.html',encoding='utf-8').read()
+          blocks=re.findall(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>',s,re.S|re.I)
+          if not blocks:
+              raise SystemExit('No inline scripts found')
+          for i,block in enumerate(blocks):
+              open(f'/tmp/crm-inline-{i}.js','w',encoding='utf-8').write(block)
+          print(f'Extracted {len(blocks)} inline scripts')
+          PY
+          for f in /tmp/crm-inline-*.js; do node --check "$f"; done
+          gzip -n -c recovered/app.html > recovered/app.gz
+          gzip -t recovered/app.gz
+      - name: Commit validated repair
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add recovered/app.html recovered/app.gz
+          git commit -m 'Repair AMC share script and validate CRM JavaScript' || echo 'No changes to commit'
+          git push origin HEAD:fix-auth-session
