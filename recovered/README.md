@@ -1,0 +1,1 @@
+Production source recovery is handled by the verified GitHub Actions workflow. The original deployed archive checksum is pinned in that workflow.
