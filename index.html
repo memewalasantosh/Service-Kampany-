@@ -152,6 +152,7 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_aRoUCbcJljzVsNzfTyFfYg_tRHw-SUQ
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 let currentUser = null;
 let companyId = null;
+let companyProfile = {};
 let authReady = false;
 let customerCache = [];
 let editingCustomerId = null;
