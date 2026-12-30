@@ -25,16 +25,7 @@ jobs:
           python3 - <<'PY'
           p='recovered/app.html'
           s=open(p,encoding='utf-8').read()
-          a=s.find('window.openAmcPdf=async function(id){')
-          marker='\nwindow.editAmc='
-          b=s.find(marker,a)
-          if a < 0 or b < 0:
-              raise SystemExit('AMC PDF function boundary not found; refusing to modify source')
-          s=s[:a]+"window.openAmcPdf=async function(id){showInline('amcMsg','AMC PDF export is being repaired.');};"+s[b:]
-          open(p,'w',encoding='utf-8').write(s)
-          print('Replaced malformed AMC PDF export function with safe temporary fallback')
-          print('AMC share action changed to browser print dialog')
-          client_old='const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);'
+          # Preserve the application's AMC implementation; never overwrite it with a placeholder.\n          client_old='const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);'
           client_new="const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}});"
           if client_old in s:
               s=s.replace(client_old,client_new,1)
