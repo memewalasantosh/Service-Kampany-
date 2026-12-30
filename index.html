@@ -172,7 +172,6 @@ async function refreshDashboard() {
   el("totalServices").textContent = services;
   el("totalInvoices").textContent = invoices;
   el("totalAmc").textContent = amc;
-  el("serviceCountDetail").textContent = services;
   el("invoiceCountDetail").textContent = invoices;
 }
 function serviceMessage(message,success=false){el("serviceMessage").textContent=message||"";el("serviceMessage").className=success?"success":"";}
