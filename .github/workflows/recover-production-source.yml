@@ -3,8 +3,6 @@ on:
   push:
     branches:
       - fix-auth-session
-    paths:
-      - .github/workflows/recover-production-source.yml
   workflow_dispatch:
 permissions:
   contents: write
