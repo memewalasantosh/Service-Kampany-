@@ -297,18 +297,29 @@ refresh();
  }
  $('poSave').onclick=async()=>{
  const name=$('poItemName').value.trim(),hsn=$('poHsn').value.trim(),qty=Number($('poQty').value||0),price=Number($('poPrice').value||0),sell=Number($('poSell').value||0),gst=Number($('poGst').value||0),inc=$('poGstMode').value==='with';
- if(!name||qty<=0)return showInline('poMsg','Item name and quantity are required.');
- const sub=Number((qty*price).toFixed(2)),tax=inc?Number((sub*gst/(100+gst)).toFixed(2)):Number((sub*gst/100).toFixed(2)),total=inc?sub:Number((sub+tax).toFixed(2)),num='PO-'+Date.now().toString().slice(-8);
- const f=await db.from('inventory_items').select('*').eq('company_id',activeCompanyId).ilike('name',name).limit(1);if(f.error)return showInline('poMsg',f.error.message);
- let id;const old=f.data&&f.data[0];
- if(old){const u=await db.from('inventory_items').update({hsn_code:hsn||null,stock_qty:Number(old.stock_qty||0)+qty,purchase_price:price,selling_price:sell,gst_rate:gst,gst_inclusive:inc}).eq('id',old.id).eq('company_id',activeCompanyId).select().single();if(u.error)return showInline('poMsg',u.error.message);id=u.data.id;}
- else{const n=await db.from('inventory_items').insert({company_id:activeCompanyId,name,hsn_code:hsn||null,unit:'pcs',purchase_price:price,selling_price:sell,gst_rate:gst,gst_inclusive:inc,stock_qty:qty,min_stock_qty:2}).select().single();if(n.error)return showInline('poMsg',n.error.message);id=n.data.id;}
- const po=await db.from('purchase_orders').insert({company_id:activeCompanyId,supplier_id:$('poSupplier').value||null,po_number:num,order_date:$('poDate').value||today,status:'received',subtotal:sub,gst_amount:tax,total_amount:total,notes:(inc?'GST inclusive':'GST exclusive')+' · HSN '+(hsn||'—')}).select().single();
- if(po.error)return showInline('poMsg','Stock updated, purchase header failed: '+po.error.message);
- const li=await db.from('purchase_order_items').insert({company_id:activeCompanyId,purchase_order_id:po.data.id,inventory_item_id:id,description:name+' · HSN '+(hsn||'—'),quantity:qty,unit_price:price,gst_rate:gst,line_total:total,received_qty:qty});if(li.error)return showInline('poMsg','Purchase header saved; item detail error: '+li.error.message);
- const mv=await db.from('stock_movements').insert({company_id:activeCompanyId,inventory_item_id:id,movement_type:'purchase',quantity_change:qty,reference_type:'purchase_order',reference_id:po.data.id,notes:num});
- await loadPurchases();if(mv.error)return showInline('poMsg','Purchase saved and stock updated; movement log warning: '+mv.error.message);
- $('poItemName').value='';$('poHsn').value='';$('poQty').value='1';$('poPrice').value='0';$('poSell').value='0';showInline('poMsg','Purchase saved. Stock updated automatically.');
+ if(!name)return showInline('poMsg','Item name is required.');
+ if(!Number.isFinite(qty)||qty<=0||![price,sell,gst].every(Number.isFinite)||price<0||sell<0||gst<0||gst>100)return showInline('poMsg','Enter a valid quantity, prices and GST rate (0–100%).');
+ const btn=$('poSave');btn.disabled=true;
+ try{
+  const{data,error}=await db.rpc('record_received_purchase',{
+   p_company_id:activeCompanyId,
+   p_supplier_id:$('poSupplier').value||null,
+   p_item_name:name,
+   p_hsn_code:hsn||null,
+   p_quantity:qty,
+   p_unit_price:price,
+   p_selling_price:sell,
+   p_gst_rate:gst,
+   p_gst_inclusive:inc,
+   p_order_date:$('poDate').value||today,
+   p_min_stock_qty:2
+  });
+  if(error)throw error;
+  await loadPurchases();
+  $('poItemName').value='';$('poHsn').value='';$('poQty').value='1';$('poPrice').value='0';$('poSell').value='0';$('poGst').value='0';
+  showInline('poMsg','Purchase '+esc(data.po_number)+' saved. Stock: '+Number(data.stock_qty||0)+' · Total: '+moneyFmt(data.total_amount));
+ }catch(e){showInline('poMsg','Purchase not saved: '+(e.message||'Please try again.'));}
+ finally{btn.disabled=false;}
  };
  async function loadExpenses(){const rows=await get('expenses');list('exList',rows,x=>'<div style="padding:10px;border-bottom:1px solid #eee"><b>'+esc(x.category)+'</b> · '+esc(x.expense_date)+' · '+moneyFmt(x.amount)+'<div>'+esc(x.description||'')+'</div></div>');}
  $('exSave').onclick=async()=>{const amount=Number($('exAmount').value||0);if(amount<=0)return showInline('exMsg','Enter an amount above zero.');const{error}=await db.from('expenses').insert({company_id:activeCompanyId,expense_date:$('exDate').value||today,category:$('exCategory').value,amount,gst_amount:Number($('exGst').value||0),payment_method:$('exMethod').value,reference_number:$('exRef').value,description:$('exDesc').value});if(error)return showInline('exMsg',error.message);await loadExpenses();showInline('exMsg','Expense saved.');};
