@@ -77,7 +77,20 @@ footer{text-align:center;color:#929292;font-size:12px;padding:28px}
   </div>
   <div class="panel"><h3>Customer List</h3><label for="customerSearch">Search by name or mobile</label><input id="customerSearch" type="search" placeholder="Type customer name or mobile number"><div class="scroll"><table><thead><tr><th>Name</th><th>Mobile</th><th>Area</th><th>Brand</th><th>Added</th><th>Actions</th></tr></thead><tbody id="customerRows"><tr><td colspan="6">Loading customers…</td></tr></tbody></table></div></div>
  </section>
- <section id="services" hidden><div class="panel"><h3>Service Management</h3><p class="muted">Service history, technician assignment and next-service scheduling are stored in the database. The service-entry screen is not yet implemented in this version.</p><div class="number" id="serviceCountDetail">—</div><span class="muted">Service records</span></div></section>
+ <section id="services" hidden>
+  <div class="panel">
+   <h3 id="serviceFormTitle">Add Service Record</h3>
+   <form id="serviceForm">
+    <div class="grid2"><div><label for="serviceCustomer">Customer</label><select id="serviceCustomer" required><option value="">Select customer</option></select></div><div><label for="serviceTechnician">Technician</label><select id="serviceTechnician"><option value="">Unassigned</option></select></div></div>
+    <div class="grid2"><div><label for="serviceType">Service Type</label><select id="serviceType" required><option>RO General Service</option><option>RO Repair</option><option>Filter Replacement</option><option>RO Installation</option><option>Water Purifier Cleaning</option><option>AMC Visit</option><option>Water Softener Service</option><option>Other</option></select></div><div><label for="serviceStatus">Status</label><select id="serviceStatus"><option value="pending">Pending</option><option value="in_progress">In Progress</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></div></div>
+    <div class="grid2"><div><label for="serviceDate">Service Date</label><input id="serviceDate" type="date" required></div><div><label for="nextServiceDate">Next Service Due</label><input id="nextServiceDate" type="date"></div></div>
+    <div class="grid2"><div><label for="serviceAmount">Service Charge (₹)</label><input id="serviceAmount" type="number" min="0" step="0.01" value="0"></div><div><label for="serviceDescription">Work / Notes</label><input id="serviceDescription" placeholder="Work done, filter details, complaint"></div></div>
+    <button id="saveServiceButton" type="submit">Save Service</button> <button id="cancelServiceEdit" class="secondary" type="button" hidden>Cancel Edit</button>
+    <div id="serviceMessage" role="status"></div>
+   </form>
+  </div>
+  <div class="panel"><h3>Service History</h3><label for="serviceSearch">Search customer, mobile or service type</label><input id="serviceSearch" type="search" placeholder="Search service records"><div class="scroll"><table><thead><tr><th>Customer</th><th>Service</th><th>Technician</th><th>Date</th><th>Next Due</th><th>Charge</th><th>Status</th><th>Actions</th></tr></thead><tbody id="serviceRows"><tr><td colspan="8">Loading services…</td></tr></tbody></table></div></div>
+ </section>
  <section id="billing" hidden><div class="panel"><h3>Billing & Payments</h3><p class="muted">Invoice and payment data are retained in the database. Billing-entry and payment-management screens are not yet implemented in this version.</p><div class="number" id="invoiceCountDetail">—</div><span class="muted">Invoices</span></div></section>
 </main>
 <footer>© 2026 Service Kampany | We Purify Your Water</footer>
@@ -92,7 +105,7 @@ let currentUser = null;
 let companyId = null;
 let authReady = false;
 let customerCache = [];
-let editingCustomerId = null;
+let editingCustomerId = null;\nlet technicianCache = [];\nlet serviceCache = [];\nlet editingServiceId = null;
 
 const el = (id) => document.getElementById(id);
 const loginMessage = (message, success=false) => {
@@ -156,6 +169,72 @@ async function refreshDashboard() {
   el("serviceCountDetail").textContent = services;
   el("invoiceCountDetail").textContent = invoices;
 }
+function serviceMessage(message,success=false){el("serviceMessage").textContent=message||"";el("serviceMessage").className=success?"success":"";}
+function dateValue(d){if(!d)return "";return String(d).slice(0,10);}
+function setDefaultServiceDate(){if(!el("serviceDate").value)el("serviceDate").value=new Date().toLocaleDateString("en-CA");}
+async function loadTechnicians(){
+ const {data,error}=await supabase.from("technicians").select("id,name,mobile").eq("company_id",companyId).eq("active",true).order("name");
+ if(error)throw error;technicianCache=data||[];
+ const select=el("serviceTechnician");select.replaceChildren();
+ const none=document.createElement("option");none.value="";none.textContent="Unassigned";select.append(none);
+ for(const t of technicianCache){const o=document.createElement("option");o.value=t.id;o.textContent=t.name+(t.mobile?" · "+t.mobile:"");select.append(o);}
+}
+function renderServiceCustomerOptions(selected=""){
+ const select=el("serviceCustomer");select.replaceChildren();
+ const first=document.createElement("option");first.value="";first.textContent="Select customer";select.append(first);
+ for(const c of customerCache){const o=document.createElement("option");o.value=c.id;o.textContent=c.name+" · "+c.mobile;select.append(o);}
+ select.value=selected;
+}
+function renderServices(){
+ const term=(el("serviceSearch")?.value||"").trim().toLowerCase();
+ const filtered=serviceCache.filter(s=>[s.customerName,s.customerMobile,s.service_type,s.technicianName,s.status].some(v=>String(v||"").toLowerCase().includes(term)));
+ const tbody=el("serviceRows");tbody.replaceChildren();
+ if(!filtered.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=8;td.textContent=term?"No matching service records.":"No service records yet.";tr.append(td);tbody.append(tr);return;}
+ for(const s of filtered){
+  const tr=document.createElement("tr");
+  [s.customerName||"Unknown",s.service_type,s.technicianName||"Unassigned",dateValue(s.service_date)||"—",dateValue(s.next_service_date)||"—","₹"+Number(s.amount||0).toLocaleString("en-IN"),s.status||"pending"].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.append(td);});
+  const td=document.createElement("td"),edit=document.createElement("button"),del=document.createElement("button");
+  edit.type="button";edit.className="secondary";edit.textContent="Edit";edit.addEventListener("click",()=>beginEditService(s));
+  del.type="button";del.className="danger";del.textContent="Delete";del.style.marginLeft="5px";del.addEventListener("click",()=>deleteService(s));
+  td.append(edit,del);tr.append(td);tbody.append(tr);
+ }
+}
+async function loadServices(){
+ const {data,error}=await supabase.from("service_records").select("id,customer_id,technician_id,service_type,service_date,next_service_date,description,amount,status,created_at").eq("company_id",companyId).order("service_date",{ascending:false}).limit(500);
+ if(error)throw error;
+ serviceCache=(data||[]).map(s=>{const customer=customerCache.find(c=>c.id===s.customer_id),tech=technicianCache.find(t=>t.id===s.technician_id);return {...s,customerName:customer?.name||"Unknown",customerMobile:customer?.mobile||"",technicianName:tech?.name||""};});
+ renderServices();
+}
+function beginEditService(s){
+ editingServiceId=s.id;renderServiceCustomerOptions(s.customer_id||"");el("serviceTechnician").value=s.technician_id||"";
+ el("serviceType").value=s.service_type||"Other";el("serviceStatus").value=s.status||"pending";el("serviceDate").value=dateValue(s.service_date);
+ el("nextServiceDate").value=dateValue(s.next_service_date);el("serviceAmount").value=Number(s.amount||0);el("serviceDescription").value=s.description||"";
+ el("serviceFormTitle").textContent="Edit Service Record";el("saveServiceButton").textContent="Update Service";el("cancelServiceEdit").hidden=false;serviceMessage("Editing service for "+s.customerName);
+ el("serviceForm").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function cancelServiceEdit(){
+ editingServiceId=null;el("serviceForm").reset();el("serviceFormTitle").textContent="Add Service Record";el("saveServiceButton").textContent="Save Service";
+ el("cancelServiceEdit").hidden=true;renderServiceCustomerOptions();setDefaultServiceDate();serviceMessage("");
+}
+async function deleteService(s){
+ if(!window.confirm("Delete this service record for "+s.customerName+"?"))return;
+ try{const {error}=await supabase.from("service_records").delete().eq("id",s.id).eq("company_id",companyId);if(error)throw error;serviceMessage("Service record deleted.",true);await Promise.all([loadServices(),refreshDashboard()]);}
+ catch(error){serviceMessage(error.message||"Could not delete service record.");}
+}
+el("serviceSearch").addEventListener("input",renderServices);
+el("cancelServiceEdit").addEventListener("click",cancelServiceEdit);
+el("serviceForm").addEventListener("submit",async event=>{
+ event.preventDefault();if(!companyId)return;
+ const button=el("saveServiceButton"),wasEditing=Boolean(editingServiceId);button.disabled=true;button.textContent=wasEditing?"Updating…":"Saving…";serviceMessage("");
+ const record={company_id:companyId,customer_id:el("serviceCustomer").value,technician_id:el("serviceTechnician").value||null,service_type:el("serviceType").value,
+  service_date:el("serviceDate").value,next_service_date:el("nextServiceDate").value||null,description:el("serviceDescription").value.trim()||null,
+  amount:Number(el("serviceAmount").value||0),status:el("serviceStatus").value};
+ try{
+  const result=wasEditing?await supabase.from("service_records").update(record).eq("id",editingServiceId).eq("company_id",companyId):await supabase.from("service_records").insert(record);
+  if(result.error)throw result.error;cancelServiceEdit();serviceMessage(wasEditing?"Service record updated.":"Service record saved.",true);await Promise.all([loadServices(),refreshDashboard()]);
+ }catch(error){serviceMessage(error.message||"Could not save service record.");}
+ finally{button.disabled=false;button.textContent=editingServiceId?"Update Service":"Save Service";}
+});
 function renderCustomers() {
   const term=(el("customerSearch")?.value||"").trim().toLowerCase();
   const data=customerCache.filter(c=>[c.name,c.mobile,c.area,c.address,c.purifier_brand].some(v=>String(v||"").toLowerCase().includes(term)));
