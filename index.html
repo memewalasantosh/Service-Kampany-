@@ -98,9 +98,14 @@ async function handleLogin(){
    throw new Error('Your login was accepted, but the business workspace did not open. Please check your company access or contact the administrator.');
   }
  }catch(e){
-  try{await db.auth.signOut({scope:'local'});}catch(_){}
-  $('appPanel').classList.add('hidden');$('authPanel').classList.remove('hidden');show('loginView');
-  message('loginMsg',e&&e.message?e.message:'Login failed. Please try again.');
+  const sessionCheck=await db.auth.getSession().catch(()=>({data:{session:null}}));
+  if(sessionCheck.data&&sessionCheck.data.session){
+   $('authPanel').classList.add('hidden');$('appPanel').classList.remove('hidden');
+   message('appMsg','You are signed in, but workspace loading failed: '+(e&&e.message?e.message:'Please refresh and try again.'));
+  }else{
+   $('appPanel').classList.add('hidden');$('authPanel').classList.remove('hidden');show('loginView');
+   message('loginMsg',e&&e.message?e.message:'Login failed. Please try again.');
+  }
  }finally{loginInProgress=false;btn.disabled=false;btn.textContent='Log in';}
 }
 $('loginForm').addEventListener('submit',function(e){e.preventDefault();handleLogin();});window.addEventListener('error',function(e){const box=$('loginMsg');if(box){message('loginMsg','Page error: '+(e.message||'JavaScript could not start. Please reload the page.'));}});window.addEventListener('unhandledrejection',function(e){const box=$('loginMsg');if(box){const reason=e.reason;message('loginMsg','Login error: '+(reason&&reason.message?reason.message:String(reason||'Unknown error')));}});$('loginPassword').addEventListener('keydown',e=>{if(e.key==='Enter')handleLogin();});$('loginEmail').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginPassword').focus();});
@@ -401,6 +406,21 @@ async function loadItems(){const rows=await get('inventory_items','*','name');co
  document.querySelectorAll('[data-page]').forEach(b=>{const old=b.onclick;b.addEventListener('click',()=>{const f=loaders[b.dataset.page];if(f&&activeCompanyId)f().catch(e=>console.error(e));});});
  $('reportRefresh').onclick=()=>loadReports().catch(e=>showInline('reportNotes',e.message));
 
+// Restore the saved Supabase session without discarding valid credentials if workspace data fails.
+db.auth.getSession().then(async({data,error})=>{
+ if(error){$('appPanel').classList.add('hidden');$('authPanel').classList.remove('hidden');show('loginView');message('loginMsg','Session check failed: '+error.message);return;}
+ if(data&&data.session){
+  $('authPanel').classList.add('hidden');$('appPanel').classList.remove('hidden');
+  try{await refresh();}
+  catch(e){message('appMsg','Session restored. Workspace loading failed: '+(e&&e.message?e.message:'Please refresh the page.'));}
+ }
+}).catch(e=>{
+ $('appPanel').classList.add('hidden');$('authPanel').classList.remove('hidden');show('loginView');
+ message('loginMsg','Session restore failed: '+(e&&e.message?e.message:'Please sign in again.'));
+});
+
+
+
 // Restore only this browser's saved Supabase session on app startup.
 db.auth.getSession().then(async({data,error})=>{
   if(error){
@@ -425,7 +445,6 @@ db.auth.getSession().then(async({data,error})=>{
   $('authPanel').classList.remove('hidden');
   show('loginView');
 });
-
 
 })();
 
