@@ -75,7 +75,7 @@
 <script>
 // Public client key only. Never place a service_role or secret key in browser code.
 const SUPABASE_URL='https://otqujisuvhvuiwqmxbkj.supabase.co';
-const SUPABASE_PUBLISHABLE_KEY='sb_publishable_aRoUCbcJlj3rVzsNzfTyFfYg_tRHw-SUQ';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_aRoUCbcJljzVsNzfTyFfYg_tRHw-SUQ';
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}});
 const $=id=>document.getElementById(id);function show(view){['loginView','signupView','forgotView'].forEach(x=>$(x).classList.toggle('hidden',x!==view));}
 function message(id,txt){$(id).textContent=txt;$(id).style.display='block'}function clearMsg(id){$(id).style.display='none'}
