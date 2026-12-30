@@ -1,0 +1,44 @@
+name: Recover production CRM source
+on:
+  push:
+    branches:
+      - fix-auth-session
+    paths:
+      - .github/workflows/recover-production-source.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout working branch
+        uses: actions/checkout@v4
+        with:
+          ref: fix-auth-session
+          fetch-depth: 0
+      - name: Download and verify deployed source
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p recovered
+          curl --fail --location --retry 3 --output recovered/app.gz https://service-kampany-crm.vercel.app/app.gz
+          echo "a6f6128d22eac6c2b2149eb4e4dc6b29ac733559ee14ca9a8ede3c44a1c8646f  recovered/app.gz" | sha256sum --check
+          gzip --test recovered/app.gz
+          gzip --decompress --stdout recovered/app.gz > recovered/app.html
+          test -s recovered/app.html
+          echo "Downloaded bytes: $(wc -c < recovered/app.gz)"
+          echo "HTML bytes: $(wc -c < recovered/app.html)"
+      - name: Commit recovered source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add recovered/app.gz recovered/app.html
+          if git diff --cached --quiet; then
+            echo "Recovered source already matches branch."
+            exit 0
+          fi
+          git commit -m "Recover verified production CRM source"
+          git push origin HEAD:fix-auth-session
