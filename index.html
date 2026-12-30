@@ -80,7 +80,30 @@ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{aut
 const $=id=>document.getElementById(id);function show(view){['loginView','signupView','forgotView'].forEach(x=>$(x).classList.toggle('hidden',x!==view));}
 function message(id,txt){$(id).textContent=txt;$(id).style.display='block'}function clearMsg(id){$(id).style.display='none'}
 $('showSignup').style.display='none';$('showSignup').onclick=()=>message('loginMsg','Public registration is disabled. Please use the authorised admin account.');$('showLogin').onclick=()=>show('loginView');$('backLogin').onclick=()=>show('loginView');$('forgotBtn').onclick=()=>show('forgotView');
-async function handleLogin(){const btn=$('loginBtn');if(btn.disabled)return;clearMsg('loginMsg');const email=$('loginEmail').value.trim();const password=$('loginPassword').value;if(!email||!password){message('loginMsg','Please enter your email address and password.');return;}btn.disabled=true;btn.textContent='Signing in…';try{const result=await db.auth.signInWithPassword({email,password});if(result.error){message('loginMsg',result.error.message);return;}if(!result.data||!result.data.session){message('loginMsg','Sign-in did not return a session. Please check your email confirmation or reset your password.');return;}await refresh();if(!$('appPanel').classList.contains('hidden')&&$('authPanel').classList.contains('hidden'))return;message('loginMsg','Signed in, but workspace could not be opened. Please try refreshing the page.');}catch(e){message('loginMsg','Login could not connect: '+(e&&e.message?e.message:'Please check your internet connection and try again.'));}finally{btn.disabled=false;btn.textContent='Log in';}}$('loginForm').addEventListener('submit',function(e){e.preventDefault();handleLogin();});$('loginBtn').addEventListener('click',function(e){e.preventDefault();handleLogin();});window.addEventListener('error',function(e){const box=$('loginMsg');if(box){message('loginMsg','Page error: '+(e.message||'JavaScript could not start. Please reload the page.'));}});window.addEventListener('unhandledrejection',function(e){const box=$('loginMsg');if(box){const reason=e.reason;message('loginMsg','Login error: '+(reason&&reason.message?reason.message:String(reason||'Unknown error')));}});$('loginPassword').addEventListener('keydown',e=>{if(e.key==='Enter')handleLogin();});$('loginEmail').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginPassword').focus();});
+let loginInProgress=false;
+async function handleLogin(){
+ const btn=$('loginBtn');if(loginInProgress)return;loginInProgress=true;clearMsg('loginMsg');
+ const email=$('loginEmail').value.trim(),password=$('loginPassword').value;
+ if(!email||!password){message('loginMsg','Please enter your email address and password.');loginInProgress=false;return;}
+ btn.disabled=true;btn.textContent='Signing in…';
+ try{
+  const {data,error}=await db.auth.signInWithPassword({email,password});
+  if(error)throw error;
+  if(!data||!data.session||!data.user)throw new Error('Authentication did not return a valid session. Please sign in again.');
+  const {data:verified,error:verifyError}=await db.auth.getSession();
+  if(verifyError)throw verifyError;
+  if(!verified||!verified.session)throw new Error('Login succeeded but the session was not saved in this browser. Please allow website data/cookies for this site, then try again.');
+  await refresh();
+  if($('appPanel').classList.contains('hidden')||!$('authPanel').classList.contains('hidden')){
+   throw new Error('Your login was accepted, but the business workspace did not open. Please check your company access or contact the administrator.');
+  }
+ }catch(e){
+  try{await db.auth.signOut({scope:'local'});}catch(_){}
+  $('appPanel').classList.add('hidden');$('authPanel').classList.remove('hidden');show('loginView');
+  message('loginMsg',e&&e.message?e.message:'Login failed. Please try again.');
+ }finally{loginInProgress=false;btn.disabled=false;btn.textContent='Log in';}
+}
+$('loginForm').addEventListener('submit',function(e){e.preventDefault();handleLogin();});window.addEventListener('error',function(e){const box=$('loginMsg');if(box){message('loginMsg','Page error: '+(e.message||'JavaScript could not start. Please reload the page.'));}});window.addEventListener('unhandledrejection',function(e){const box=$('loginMsg');if(box){const reason=e.reason;message('loginMsg','Login error: '+(reason&&reason.message?reason.message:String(reason||'Unknown error')));}});$('loginPassword').addEventListener('keydown',e=>{if(e.key==='Enter')handleLogin();});$('loginEmail').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginPassword').focus();});
 $('signupBtn').onclick=()=>message('signupMsg','Public registration is disabled. Contact the business administrator.');
 $('resetBtn').onclick=async()=>{clearMsg('forgotMsg');const {error}=await db.auth.resetPasswordForEmail($('forgotEmail').value.trim());message('forgotMsg',error?error.message:'If the email is registered, a password reset link has been sent.');};
 $('logoutBtn').onclick=async()=>{await db.auth.signOut({scope:'local'});$('appPanel').classList.add('hidden');$('authPanel').classList.remove('hidden');show('loginView');};
