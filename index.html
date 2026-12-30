@@ -200,14 +200,24 @@ function renderServices(){
   [s.customerName||"Unknown",s.service_type,s.technicianName||"Unassigned",dateValue(s.service_date)||"—",dateValue(s.next_service_date)||"—","₹"+Number(s.amount||0).toLocaleString("en-IN"),s.status||"pending"].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.append(td);});
   const td=document.createElement("td"),edit=document.createElement("button"),del=document.createElement("button");
   edit.type="button";edit.className="secondary";edit.textContent="Edit";edit.addEventListener("click",()=>beginEditService(s));
-  del.type="button";del.className="danger";del.textContent="Delete";del.style.marginLeft="5px";del.addEventListener("click",()=>deleteService(s));
-  td.append(edit,del);tr.append(td);tbody.append(tr);
+  del.type="button";del.className="danger";del.textContent="Delete";del.addEventListener("click",()=>deleteService(s));
+  td.append(edit);
+  if(s.technicianMobile){
+   const wa=document.createElement("a");
+   const digits=String(s.technicianMobile).replace(/\D/g,"").replace(/^0+/,"");
+   const phone=digits.length===10?"91"+digits:digits;
+   const message=["Hello "+(s.technicianName||"Technician")+",","A new service job has been assigned to you by Service Kampany.","","Customer: "+(s.customerName||"—"),"Customer Mobile: "+(s.customerMobile||"—"),"Address: "+(s.customerAddress||"—"),"Service: "+(s.service_type||"—"),"Service Date: "+(dateValue(s.service_date)||"—"),"Next Service Due: "+(dateValue(s.next_service_date)||"—"),"Work / Notes: "+(s.description||"—"),"Status: "+(s.status||"pending"),"","Please contact the customer and complete the assigned work.","— Service Kampany"].join("\n");
+   wa.href="https://wa.me/"+phone+"?text="+encodeURIComponent(message);wa.target="_blank";wa.rel="noopener noreferrer";wa.textContent="WhatsApp";
+   wa.style.cssText="display:inline-block;margin:5px;padding:9px 11px;border-radius:8px;background:#dcfce7;color:#166534;font-weight:700;font-size:12px;text-decoration:none";
+   td.append(wa);
+  }
+  del.style.margin="5px";td.append(del);tr.append(td);tbody.append(tr);
  }
 }
 async function loadServices(){
  const {data,error}=await supabase.from("service_records").select("id,customer_id,technician_id,service_type,service_date,next_service_date,description,amount,status,created_at").eq("company_id",companyId).order("service_date",{ascending:false}).limit(500);
  if(error)throw error;
- serviceCache=(data||[]).map(s=>{const customer=customerCache.find(c=>c.id===s.customer_id),tech=technicianCache.find(t=>t.id===s.technician_id);return {...s,customerName:customer?.name||"Unknown",customerMobile:customer?.mobile||"",technicianName:tech?.name||""};});
+ serviceCache=(data||[]).map(s=>{const customer=customerCache.find(c=>c.id===s.customer_id),tech=technicianCache.find(t=>t.id===s.technician_id);return {...s,customerName:customer?.name||"Unknown",customerMobile:customer?.mobile||"",customerAddress:customer?.address||"",technicianName:tech?.name||"",technicianMobile:tech?.mobile||""};});
  renderServices();
 }
 function beginEditService(s){
