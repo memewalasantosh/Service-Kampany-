@@ -54,7 +54,7 @@ footer{text-align:center;color:#929292;font-size:12px;padding:28px}
 <main>
  <h1 id="welcomeTitle">Business Dashboard</h1><div class="muted">Water Purifier Sales & Service Management</div>
  <nav>
-  <button class="active" data-section="dashboard">Dashboard</button><button data-section="customers">Customers</button><button data-section="technicians">Technicians</button><button data-section="services">Services</button><button data-section="billing">Billing</button>
+  <button class="active" data-section="dashboard">Dashboard</button><button data-section="customers">Customers</button><button data-section="technicians">Technicians</button><button data-section="services">Services</button><button data-section="amc">AMC</button><button data-section="billing">Billing</button>
  </nav>
  <section id="dashboard">
   <div class="cards">
@@ -100,6 +100,18 @@ footer{text-align:center;color:#929292;font-size:12px;padding:28px}
    </form>
   </div>
   <div class="panel"><h3>Service History</h3><label for="serviceSearch">Search customer, mobile or service type</label><input id="serviceSearch" type="search" placeholder="Search service records"><div class="scroll"><table><thead><tr><th>Customer</th><th>Service</th><th>Technician</th><th>Date</th><th>Next Due</th><th>Charge</th><th>Status</th><th>Actions</th></tr></thead><tbody id="serviceRows"><tr><td colspan="8">Loading services…</td></tr></tbody></table></div></div>
+ </section>
+ <section id="amc" hidden>
+  <div class="panel"><h3 id="amcFormTitle">Add AMC Contract</h3>
+   <form id="amcForm">
+    <div class="grid2"><div><label for="amcCustomer">Customer</label><select id="amcCustomer" required><option value="">Select customer</option></select></div><div><label for="amcPlan">AMC Plan Name</label><input id="amcPlan" placeholder="e.g. 1 Year AMC - 3 Filter Changes" required></div></div>
+    <div class="grid2"><div><label for="amcStart">Start Date</label><input id="amcStart" type="date" required></div><div><label for="amcEnd">End Date</label><input id="amcEnd" type="date" required></div></div>
+    <div class="grid2"><div><label for="amcAmount">Contract Amount (₹)</label><input id="amcAmount" type="number" min="0" step="0.01" value="0"></div><div><label for="amcStatus">Status</label><select id="amcStatus"><option value="active">Active</option><option value="expired">Expired</option><option value="cancelled">Cancelled</option></select></div></div>
+    <label for="amcTerms">Included Visits / Terms</label><input id="amcTerms" placeholder="e.g. 3 filter changes and service every 4 months">
+    <button id="saveAmcButton" type="submit">Save AMC</button> <button id="cancelAmcEdit" class="secondary" type="button" hidden>Cancel Edit</button><div id="amcMessage" role="status"></div>
+   </form>
+  </div>
+  <div class="panel"><h3>AMC Contracts</h3><label for="amcSearch">Search customer or AMC plan</label><input id="amcSearch" type="search" placeholder="Search AMC contracts"><div class="scroll"><table><thead><tr><th>Customer</th><th>Plan</th><th>Start</th><th>End</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead><tbody id="amcRows"><tr><td colspan="7">Loading AMC contracts…</td></tr></tbody></table></div></div>
  </section>
  <section id="billing" hidden><div class="panel"><h3>Billing & Payments</h3><p class="muted">Invoice and payment data are retained in the database. Billing-entry and payment-management screens are not yet implemented in this version.</p><div class="number" id="invoiceCountDetail">—</div><span class="muted">Invoices</span></div></section>
 </main>
@@ -162,6 +174,7 @@ async function loadWorkspace(user) {
   showApp();
   await refreshDashboard();
   await loadCustomers();
+  await loadAmcs();
   await loadTechnicians();
   await loadServices();
   setDefaultServiceDate();
@@ -300,6 +313,16 @@ async function loadCustomers(){
  const {data,error}=await supabase.from("customers").select("id,name,mobile,address,area,purifier_brand,created_at").eq("company_id",companyId).order("created_at",{ascending:false}).limit(500);
  if(error)throw error;customerCache=data||[];renderCustomers();if(el("serviceCustomer"))renderServiceCustomerOptions();
 }
+let amcCache=[];let editingAmcId=null;
+function amcMessage(message,success=false){el("amcMessage").textContent=message||"";el("amcMessage").className=success?"success":"";}
+function renderAmcCustomerOptions(selected=""){const select=el("amcCustomer");select.replaceChildren();const first=document.createElement("option");first.value="";first.textContent="Select customer";select.append(first);for(const customer of customerCache){const o=document.createElement("option");o.value=customer.id;o.textContent=customer.name+" · "+customer.mobile;select.append(o);}select.value=selected;}
+async function loadAmcs(){const {data,error}=await supabase.from("amc_contracts").select("id,customer_id,plan_name,start_date,end_date,total_amount,status,terms_and_conditions,created_at").eq("company_id",companyId).order("end_date",{ascending:true}).limit(500);if(error)throw error;amcCache=(data||[]).map(a=>{const customer=customerCache.find(x=>x.id===a.customer_id);return {...a,customerName:customer?.name||"Unknown",customerMobile:customer?.mobile||""};});renderAmcs();renderAmcCustomerOptions();}
+function renderAmcs(){const term=(el("amcSearch")?.value||"").trim().toLowerCase();const rows=amcCache.filter(a=>[a.customerName,a.customerMobile,a.plan_name,a.status].some(v=>String(v||"").toLowerCase().includes(term)));const tbody=el("amcRows");tbody.replaceChildren();if(!rows.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=7;td.textContent=term?"No matching AMC contracts.":"No AMC contracts added yet.";tr.append(td);tbody.append(tr);return;}for(const a of rows){const tr=document.createElement("tr");[a.customerName,a.plan_name,dateValue(a.start_date),dateValue(a.end_date),"₹"+Number(a.total_amount||0).toLocaleString("en-IN"),a.status||"active"].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.append(td);});const td=document.createElement("td"),edit=document.createElement("button"),del=document.createElement("button");edit.type="button";edit.className="secondary";edit.textContent="Edit";edit.addEventListener("click",()=>beginEditAmc(a));td.append(edit);if(a.customerMobile){const wa=document.createElement("a");const digits=String(a.customerMobile).replace(/\\D/g,"").replace(/^0+/,"");const phone=digits.length===10?"91"+digits:digits;const msg=["Hello "+a.customerName+",","Your Service Kampany AMC details:","Plan: "+a.plan_name,"Start Date: "+dateValue(a.start_date),"End Date: "+dateValue(a.end_date),"Amount: ₹"+Number(a.total_amount||0).toLocaleString("en-IN"),"Included Visits / Terms: "+(a.terms_and_conditions||"As discussed"),"Thank you — Service Kampany"].join("\\n");wa.href="https://wa.me/"+phone+"?text="+encodeURIComponent(msg);wa.target="_blank";wa.rel="noopener noreferrer";wa.textContent="WhatsApp";wa.style.cssText="display:inline-block;margin:5px;padding:8px 10px;border-radius:8px;background:#dcfce7;color:#166534;font-weight:700;font-size:12px;text-decoration:none";td.append(wa);}del.type="button";del.className="danger";del.textContent="Delete";del.style.margin="5px";del.addEventListener("click",()=>deleteAmc(a));td.append(del);tr.append(td);tbody.append(tr);}}
+function beginEditAmc(a){editingAmcId=a.id;renderAmcCustomerOptions(a.customer_id||"");el("amcPlan").value=a.plan_name||"";el("amcStart").value=dateValue(a.start_date);el("amcEnd").value=dateValue(a.end_date);el("amcAmount").value=Number(a.total_amount||0);el("amcStatus").value=a.status||"active";el("amcTerms").value=a.terms_and_conditions||"";el("amcFormTitle").textContent="Edit AMC Contract";el("saveAmcButton").textContent="Update AMC";el("cancelAmcEdit").hidden=false;amcMessage("Editing AMC for "+a.customerName);}
+function cancelAmcEdit(){editingAmcId=null;el("amcForm").reset();el("amcAmount").value="0";el("amcStatus").value="active";el("amcFormTitle").textContent="Add AMC Contract";el("saveAmcButton").textContent="Save AMC";el("cancelAmcEdit").hidden=true;renderAmcCustomerOptions();amcMessage("");}
+async function deleteAmc(a){if(!window.confirm("Delete AMC contract for "+a.customerName+"?"))return;const {error}=await supabase.from("amc_contracts").delete().eq("id",a.id).eq("company_id",companyId);if(error){amcMessage(error.message);return;}if(editingAmcId===a.id)cancelAmcEdit();amcMessage("AMC contract deleted.",true);await Promise.all([loadAmcs(),refreshDashboard()]);}
+el("amcSearch").addEventListener("input",renderAmcs);el("cancelAmcEdit").addEventListener("click",cancelAmcEdit);
+el("amcForm").addEventListener("submit",async event=>{event.preventDefault();if(!companyId)return;const start=el("amcStart").value,end=el("amcEnd").value;if(end<start){amcMessage("End Date must be on or after Start Date.");return;}const button=el("saveAmcButton"),wasEditing=Boolean(editingAmcId);button.disabled=true;button.textContent=wasEditing?"Updating…":"Saving…";amcMessage("");const record={company_id:companyId,customer_id:el("amcCustomer").value,plan_name:el("amcPlan").value.trim(),start_date:start,end_date:end,total_amount:Number(el("amcAmount").value||0),status:el("amcStatus").value,terms_and_conditions:el("amcTerms").value.trim()||null};try{const result=wasEditing?await supabase.from("amc_contracts").update(record).eq("id",editingAmcId).eq("company_id",companyId):await supabase.from("amc_contracts").insert(record);if(result.error)throw result.error;cancelAmcEdit();amcMessage(wasEditing?"AMC contract updated.":"AMC contract saved.",true);await Promise.all([loadAmcs(),refreshDashboard()]);}catch(error){amcMessage(error.message||"Could not save AMC contract.");}finally{button.disabled=false;button.textContent=editingAmcId?"Update AMC":"Save AMC";}});
 function beginEditCustomer(c){
  editingCustomerId=c.id;el("customerName").value=c.name||"";el("customerMobile").value=c.mobile||"";el("customerAddress").value=c.address||"";el("customerArea").value=c.area||"";el("customerBrand").value=c.purifier_brand||"Other";
  el("saveCustomerButton").textContent="Update Customer";el("cancelCustomerEdit").hidden=false;appMessage("Editing "+c.name);el("customerForm").scrollIntoView({behavior:"smooth",block:"start"});
