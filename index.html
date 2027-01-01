@@ -81,7 +81,7 @@ footer{text-align:center;color:#929292;font-size:12px;padding:28px}
    <h3>Add New Customer</h3>
    <form id="customerForm">
     <div class="grid2"><div><label for="customerName">Customer Name</label><input id="customerName" placeholder="Full name" required></div><div><label for="customerMobile">Mobile Number</label><input id="customerMobile" placeholder="10 digit mobile number" inputmode="numeric" pattern="[6-9][0-9]{9}" required></div></div>
-    <div class="grid2"><div><label for="customerAddress">Address</label><input id="customerAddress" placeholder="Full address"></div><div><label for="customerArea">Area</label><input id="customerArea" placeholder="Ulwe, Navi Mumbai"></div></div>
+    <label for="customerAddress">Address</label><input id="customerAddress" placeholder="Full address">
     <label for="customerBrand">Water Purifier Brand</label><select id="customerBrand"><option>Aquaguard</option><option>Kent</option><option>Livpure</option><option>Pureit</option><option>AO Smith</option><option>Blue Star</option><option>Kenstar</option><option>Other</option></select>
     <button id="saveCustomerButton" type="submit">Save Customer</button> <button id="cancelCustomerEdit" class="secondary" type="button" hidden>Cancel Edit</button><div id="appMessage" role="status"></div>
    </form>
