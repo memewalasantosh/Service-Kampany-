@@ -193,6 +193,7 @@ function showApp() {
 function showSection(id) {
   document.querySelectorAll("main section").forEach(s => s.hidden = true);
   el(id).hidden = false;
+  if(id==="reports"){const today=new Date().toLocaleDateString("en-CA");const month=new Date();month.setDate(1);if(!el("reportFrom").value)el("reportFrom").value=month.toLocaleDateString("en-CA");if(!el("reportTo").value)el("reportTo").value=today;}
   document.querySelectorAll("nav button[data-section]").forEach(b => b.classList.toggle("active", b.dataset.section === id));
 }
 document.querySelectorAll("nav button[data-section]").forEach(b => b.addEventListener("click", () => showSection(b.dataset.section)));
