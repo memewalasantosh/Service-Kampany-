@@ -82,7 +82,7 @@ footer{text-align:center;color:#929292;font-size:12px;padding:28px}
    <form id="customerForm">
     <div class="grid2"><div><label for="customerName">Customer Name</label><input id="customerName" placeholder="Full name" required></div><div><label for="customerMobile">Mobile Number</label><input id="customerMobile" placeholder="10 digit mobile number" inputmode="numeric" pattern="[6-9][0-9]{9}" required></div></div>
     <label for="customerAddress">Address</label><input id="customerAddress" placeholder="Full address">
-    <label for="customerBrand">Water Purifier Brand</label><select id="customerBrand"><option>Aquaguard</option><option>Kent</option><option>Livpure</option><option>Pureit</option><option>AO Smith</option><option>Blue Star</option><option>Kenstar</option><option>Other</option></select>
+    <label for="customerBrand">Water Purifier Brand</label><select id="customerBrand"><option>Aquaguard</option><option>Kent</option><option>Livpure</option><option>Pureit</option><option>AO Smith</option><option>Blue Star</option><option>Kenstar</option><option>Other</option></select><input id="customerBrandOther" placeholder="Enter purifier brand name" hidden style="margin-top:8px">
     <button id="saveCustomerButton" type="submit">Save Customer</button> <button id="cancelCustomerEdit" class="secondary" type="button" hidden>Cancel Edit</button><div id="appMessage" role="status"></div>
    </form>
   </div>
@@ -442,16 +442,17 @@ async function deleteAmc(a){if(!window.confirm("Delete AMC contract for "+a.cust
 el("amcSearch").addEventListener("input",renderAmcs);el("cancelAmcEdit").addEventListener("click",cancelAmcEdit);
 el("amcForm").addEventListener("submit",async event=>{event.preventDefault();if(!companyId)return;const start=el("amcStart").value,end=el("amcEnd").value;if(end<start){amcMessage("End Date must be on or after Start Date.");return;}const button=el("saveAmcButton"),wasEditing=Boolean(editingAmcId);button.disabled=true;button.textContent=wasEditing?"Updating…":"Saving…";amcMessage("");const record={company_id:companyId,customer_id:el("amcCustomer").value,plan_name:el("amcPlan").value.trim(),start_date:start,end_date:end,total_amount:Number(el("amcAmount").value||0),status:el("amcStatus").value,terms_and_conditions:el("amcTerms").value.trim()||null};try{const result=wasEditing?await supabase.from("amc_contracts").update(record).eq("id",editingAmcId).eq("company_id",companyId):await supabase.from("amc_contracts").insert(record);if(result.error)throw result.error;cancelAmcEdit();amcMessage(wasEditing?"AMC contract updated.":"AMC contract saved.",true);await Promise.all([loadAmcs(),refreshDashboard()]);}catch(error){amcMessage(error.message||"Could not save AMC contract.");}finally{button.disabled=false;button.textContent=editingAmcId?"Update AMC":"Save AMC";}});
 function beginEditCustomer(c){
- editingCustomerId=c.id;el("customerName").value=c.name||"";el("customerMobile").value=c.mobile||"";el("customerAddress").value=c.address||"";el("customerBrand").value=c.purifier_brand||"Other";
+ editingCustomerId=c.id;el("customerName").value=c.name||"";el("customerMobile").value=c.mobile||"";el("customerAddress").value=c.address||"";const knownBrands=["Aquaguard","Kent","Livpure","Pureit","AO Smith","Blue Star","Kenstar"];const savedBrand=c.purifier_brand||"Other";el("customerBrand").value=knownBrands.includes(savedBrand)?savedBrand:"Other";el("customerBrandOther").value=knownBrands.includes(savedBrand)?"":savedBrand;el("customerBrandOther").hidden=el("customerBrand").value!=="Other";
  el("saveCustomerButton").textContent="Update Customer";el("cancelCustomerEdit").hidden=false;appMessage("Editing "+c.name);el("customerForm").scrollIntoView({behavior:"smooth",block:"start"});
 }
-function cancelCustomerEdit(){editingCustomerId=null;el("customerForm").reset();el("saveCustomerButton").textContent="Save Customer";el("cancelCustomerEdit").hidden=true;appMessage("");}
+function cancelCustomerEdit(){editingCustomerId=null;el("customerForm").reset();el("customerBrandOther").value="";el("customerBrandOther").hidden=true;el("saveCustomerButton").textContent="Save Customer";el("cancelCustomerEdit").hidden=true;appMessage("");}
 async function deleteCustomer(c){
  if(!window.confirm("Delete customer "+c.name+"? This cannot be undone."))return;
  try{const {error}=await supabase.from("customers").delete().eq("id",c.id).eq("company_id",companyId);if(error)throw error;if(editingCustomerId===c.id)cancelCustomerEdit();appMessage("Customer deleted.",true);await Promise.all([loadCustomers(),refreshDashboard()]);}
  catch(error){appMessage(error.message||"Could not delete customer.");}
 }
-el("customerSearch").addEventListener("input",renderCustomers);
+el("customerBrand").addEventListener("change",()=>{const isOther=el("customerBrand").value==="Other";el("customerBrandOther").hidden=!isOther;if(isOther)el("customerBrandOther").focus();else el("customerBrandOther").value="";});
+ el("customerSearch").addEventListener("input",renderCustomers);
 el("cancelCustomerEdit").addEventListener("click",cancelCustomerEdit);
 
 el("loginForm").addEventListener("submit", async (event) => {
@@ -487,7 +488,7 @@ el("customerForm").addEventListener("submit",async(event)=>{
  event.preventDefault();if(!companyId||!currentUser)return;
  const button=el("saveCustomerButton");button.disabled=true;button.textContent=editingCustomerId?"Updating…":"Saving…";appMessage("");
  const wasEditing=Boolean(editingCustomerId);
- const customer={company_id:companyId,name:el("customerName").value.trim(),mobile:el("customerMobile").value.trim(),address:el("customerAddress").value.trim()||null,area:null,purifier_brand:el("customerBrand").value};
+ const customer={company_id:companyId,name:el("customerName").value.trim(),mobile:el("customerMobile").value.trim(),address:el("customerAddress").value.trim()||null,area:null,purifier_brand:el("customerBrand").value==="Other"?(el("customerBrandOther").value.trim()||"Other"):el("customerBrand").value};
  try{
   const result=wasEditing?await supabase.from("customers").update(customer).eq("id",editingCustomerId).eq("company_id",companyId):await supabase.from("customers").insert(customer);
   if(result.error)throw result.error;cancelCustomerEdit();appMessage(wasEditing?"Customer updated successfully.":"Customer saved successfully.",true);await Promise.all([loadCustomers(),refreshDashboard()]);
