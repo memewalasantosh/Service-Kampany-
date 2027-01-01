@@ -526,16 +526,14 @@ async function generateBusinessReport(){
   const sum=(a,k)=>a.reduce((n,x)=>n+Number(x[k]||0),0);
   let title,headers,rows=[],summary=[],detailSections=[];
   if(type==="pnl"){
-   const sales=sum(invoices,"subtotal"),tax=sum(invoices,"gst_amount"),expense=sum(expenses,"amount"),purchasePeriod=sum(purchases,"subtotal"),invoiceIds=new Set(invoices.map(x=>x.id));
-   const soldLines=invLines.filter(x=>invoiceIds.has(x.invoice_id));
-   const cogs=soldLines.reduce((n,x)=>n+Number(x.quantity||0)*Number(itemById.get(x.inventory_item_id)?.purchase_price||0),0);
-   const gross=sales-cogs,net=gross-expense;
+   const sales=sum(invoices,"subtotal"),tax=sum(invoices,"gst_amount"),expense=sum(expenses,"amount"),purchasePeriod=sum(purchases,"total_amount");
+   const gross=sales-purchasePeriod,net=gross-expense;
    const salesRows=soldLines.map(x=>{const inv=invoices.find(v=>v.id===x.invoice_id),cust=customerById.get(inv?.customer_id);return [inv?.invoice_date||"—",inv?.invoice_number||"—",cust?.name||"Customer not linked",x.description||itemById.get(x.inventory_item_id)?.name||inv?.description||"—",String(x.quantity??1)+" "+(x.unit||"pcs"),money(x.unit_price),money(x.line_total)];});
    for(const inv of invoices.filter(v=>!soldLines.some(x=>x.invoice_id===v.id)))salesRows.push([inv.invoice_date,inv.invoice_number,customerById.get(inv.customer_id)?.name||"Customer not linked",inv.description||"Invoice service / sale","—",money(inv.subtotal),money(inv.subtotal)]);
    const purchaseRows=poLines.filter(x=>purchases.some(v=>v.id===x.purchase_order_id)).map(x=>{const poRow=purchases.find(v=>v.id===x.purchase_order_id),item=itemById.get(x.inventory_item_id);return [poRow?.order_date||"—",poRow?.po_number||"—",supplierById.get(poRow?.supplier_id)?.name||"Supplier not linked",x.description||item?.name||"—",String(x.received_qty??x.quantity??0)+" "+(item?.unit||"pcs"),money(x.unit_price),money(x.line_total)];});
    const expenseRows=expenses.map(x=>[x.expense_date,x.category,x.description||"—",x.payment_method||"—",money(x.amount)]);
    title="Profit & Loss Report";
-   summary=[["Sales Income (before GST)",money(sales)],["Cost of Goods Sold · Estimated",money(cogs)],["Gross Profit",money(gross)],["Other Expenses",money(expense)],["Net Profit · Estimated",money(net)],["Stock Purchases",money(purchasePeriod)],["GST on Sales (separate)",money(tax)]];
+   summary=[["Sales Income (before GST)",money(sales)],["All Purchases · Treated as Expense",money(purchasePeriod)],["Other Expenses",money(expense)],["Profit After Purchases",money(gross)],["Net Profit · Estimated",money(net)],["GST on Sales (separate)",money(tax)]];
    headers=["SECTION","DATE","REFERENCE","CUSTOMER / SUPPLIER / CATEGORY","ITEM / DESCRIPTION","QTY / PAYMENT","RATE / AMOUNT","LINE TOTAL"];
    rows=[...salesRows.map(x=>["SALE",...x]),...purchaseRows.map(x=>["PURCHASE",...x]),...expenseRows.map(x=>["EXPENSE",x[0],"—",x[1],x[2],x[3],x[4],x[4]])];
    detailSections=[{title:"SALES DETAILS",headers:["Date","Invoice No.","Customer","Product / Service","Qty","Rate","Line Total"],rows:salesRows},{title:"PURCHASE DETAILS",headers:["Date","Purchase / Bill No.","Supplier","Item Purchased","Qty Received","Unit Cost","Line Total"],rows:purchaseRows},{title:"OTHER EXPENSE DETAILS",headers:["Date","Category","Description","Payment Method","Amount"],rows:expenseRows}];
@@ -575,7 +573,7 @@ function downloadBusinessReportPdf(){
    if(sec.summary){sectionTitle(sec.title);doc.setFillColor(239,244,250);doc.rect(left,y,usable,31,"F");let yy=y+7;doc.setFont("helvetica","normal");doc.setFontSize(9);doc.setTextColor(30,40,55);for(const [k,v] of sec.summary){if(yy>y+27)break;doc.text(k+": "+v,left+4,yy);yy+=6;}y+=37;continue;}
    sectionTitle(sec.title);drawTable(sec.headers,sec.rows);
   }
-  if(r.title==="Profit & Loss Report"){sectionTitle("ACCOUNTING NOTE");doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(80,80,80);doc.text("COGS is estimated using the inventory item's currently recorded purchase price. Historical cost layers are not yet tracked.",left+2,y);y+=5;doc.text("Purchases are shown separately; remaining stock is not treated as a full-period expense.",left+2,y);}
+  if(r.title==="Profit & Loss Report"){sectionTitle("ACCOUNTING NOTE");doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(80,80,80);doc.text("All recorded purchases in the selected period are treated as expenses, whether or not the stock has been used or sold.",left+2,y);y+=5;doc.text("Net Profit = Sales Income before GST minus all purchases and other recorded expenses. GST on sales is shown separately.",left+2,y);}
   const pages=doc.getNumberOfPages();for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFontSize(7.5);doc.setTextColor(120,120,120);doc.text("Generated from Service Kampany CRM · Page "+i+" of "+pages,right,204,{align:"right"});}
   doc.save("Service-Kampany-"+r.title.replace(/[^a-z0-9]+/gi,"-")+"-"+r.from+"-to-"+r.to+".pdf");
  }catch(e){alert(e.message||"Could not create PDF.");}
