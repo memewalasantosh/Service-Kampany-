@@ -311,25 +311,52 @@ async function shareCustomerQuotation(){
  if(!window.jspdf?.jsPDF){el("quoteMessage").textContent="PDF generator unavailable. Refresh and try again.";return;}
  const btn=el("shareQuoteButton");btn.disabled=true;btn.textContent="Preparing PDF…";
  try{
-  const {jsPDF}=window.jspdf,doc=new jsPDF({unit:"mm",format:"a4"}),left=16,right=194;let y=18;
-  doc.setFillColor(244,189,32);doc.rect(0,0,210,39,"F");doc.setTextColor(25,25,25);doc.setFont("helvetica","bold");doc.setFontSize(21);doc.text("SERVICE KAMPANY",left,17);doc.setFont("helvetica","normal");doc.setFontSize(9);doc.text("WE PURIFY YOUR WATER",left,24);doc.setFont("helvetica","bold");doc.setFontSize(15);doc.text("QUOTATION",left,34);
-  y=51;doc.setFontSize(9);doc.setFont("helvetica","bold");doc.text("Quotation No.: "+el("quoteNumber").value,left,y);doc.text("Date: "+el("quoteDate").value,right,y,{align:"right"});y+=10;
-  doc.setFontSize(11);doc.text("CUSTOMER DETAILS",left,y);y+=7;doc.setFont("helvetica","normal");doc.setFontSize(9);
-  for(const [k,v] of [["Name",customer.name],["Address",customer.address||"—"],["Mobile",customer.mobile||"—"]]){const parts=doc.splitTextToSize(String(v),125);doc.setFont("helvetica","bold");doc.text(k+":",left,y);doc.setFont("helvetica","normal");doc.text(parts,left+28,y);y+=Math.max(6,parts.length*4.5);}
-  y+=5;const cols=[left,left+12,left+104,left+127,left+151,right];doc.setFillColor(40,48,58);doc.rect(left,y,178,9,"F");doc.setTextColor(255,255,255);doc.setFont("helvetica","bold");doc.setFontSize(8);["#","Product / Service","Qty","Rate","Amount"].forEach((t,i)=>doc.text(t,cols[[0,1,2,3,4][i]]+1,y+6));y+=11;
-  doc.setTextColor(30,30,30);doc.setFont("helvetica","normal");for(let i=0;i<lines.length;i++){if(y>260){doc.addPage();y=20;}const x=lines[i],desc=doc.splitTextToSize(x.item.name,85),amount=x.quantity*x.price;doc.text(String(i+1),cols[0]+1,y);doc.text(desc,cols[1]+1,y);doc.text(String(x.quantity)+" "+(x.item.unit||"pcs"),cols[2]+1,y);doc.text(quoteMoney(x.price),cols[3]+1,y);doc.text(quoteMoney(amount),cols[4]+1,y);y+=Math.max(8,desc.length*4+3);doc.setDrawColor(225,225,225);doc.line(left,y-2,right,y-2);}
-  const subtotal=lines.reduce((s,x)=>s+x.quantity*x.price,0),rate=Number(el("quoteGst").value||0),tax=subtotal*rate/100,total=subtotal+tax;
-  y+=7;doc.setFont("helvetica","normal");doc.setFontSize(9);doc.text("Subtotal: "+quoteMoney(subtotal),right,y,{align:"right"});y+=7;doc.text("GST ("+rate+"%): "+quoteMoney(tax),right,y,{align:"right"});y+=9;doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text("GRAND TOTAL: "+quoteMoney(total),right,y,{align:"right"});y+=13;
-  if(el("quoteValid").value){doc.setFontSize(9);doc.text("Quotation valid until: "+el("quoteValid").value,left,y);y+=7;}
-  if(el("quoteNotes").value.trim()){doc.setFont("helvetica","normal");doc.setFontSize(9);doc.text(doc.splitTextToSize("Terms / Notes: "+el("quoteNotes").value.trim(),178),left,y);}
-  doc.setFont("helvetica","bold");doc.setFontSize(9);doc.text("Thank you for considering Service Kampany.",left,282);
+  const {jsPDF}=window.jspdf,doc=new jsPDF({unit:"mm",format:"a4"}),biz=companyProfile||{};
+  const L=16,R=194,W=R-L;let y=16;
+  const moneyText=v=>"INR "+Number(v||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const companyName=biz.name||"SERVICE KAMPANY";
+  const drawHeader=()=>{
+   doc.setFillColor(248,190,22);doc.rect(0,0,210,43,"F");
+   doc.setTextColor(25,31,40);doc.setFont("helvetica","bold");doc.setFontSize(19);doc.text(String(companyName).toUpperCase(),L,15);
+   doc.setFont("helvetica","normal");doc.setFontSize(8);doc.text("WE PURIFY YOUR WATER",L,21);
+   let cy=28;doc.setFontSize(8);
+   const details=[biz.business_address,biz.business_mobile?"Mobile: "+biz.business_mobile:"",biz.business_email?"Email: "+biz.business_email:"",biz.gstin?"GSTIN: "+biz.gstin:""].filter(Boolean);
+   for(const line of details){const wrapped=doc.splitTextToSize(String(line),W-4);doc.text(wrapped,L,cy);cy+=Math.max(4,wrapped.length*3.5);}
+   doc.setFillColor(35,43,54);doc.roundedRect(145,9,49,25,2,2,"F");doc.setTextColor(255,255,255);doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text("QUOTATION",169.5,23,{align:"center"});
+  };
+  const newPage=()=>{doc.addPage();drawHeader();y=53;};
+  drawHeader();y=53;
+  doc.setTextColor(30,38,48);doc.setFont("helvetica","bold");doc.setFontSize(9);doc.text("QUOTATION NO.",L,y);doc.text("DATE",105,y);doc.text("VALID UNTIL",151,y);
+  doc.setFont("helvetica","normal");doc.setFontSize(9);doc.text(el("quoteNumber").value,L,y+6);doc.text(el("quoteDate").value,105,y+6);doc.text(el("quoteValid").value||"—",151,y+6);y+=19;
+  doc.setFillColor(246,248,250);doc.roundedRect(L,y,W,31,2,2,"F");doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor(70,80,90);doc.text("QUOTATION PREPARED FOR",L+5,y+7);
+  doc.setFont("helvetica","bold");doc.setFontSize(11);doc.setTextColor(25,31,40);doc.text(String(customer.name||"Customer"),L+5,y+14);
+  doc.setFont("helvetica","normal");doc.setFontSize(8);const address=doc.splitTextToSize("Address: "+(customer.address||"—"),W-10);doc.text(address,L+5,y+20);doc.text("Mobile: "+(customer.mobile||"—"),L+5,y+27);y+=39;
+  const subtotal=lines.reduce((s,x)=>s+x.quantity*x.price,0),gstRate=Number(el("quoteGst").value||0),tax=subtotal*gstRate/100,total=subtotal+tax;
+  const widths=[10,79,23,33,33],xs=[L,L+10,L+89,L+112,L+145];
+  const drawTableHead=()=>{doc.setFillColor(35,43,54);doc.rect(L,y,W,9,"F");doc.setTextColor(255,255,255);doc.setFont("helvetica","bold");doc.setFontSize(8);["#","PRODUCT / SERVICE","QTY","UNIT PRICE","AMOUNT"].forEach((t,i)=>doc.text(t,xs[i]+(i===0?2:1),y+6));y+=10;};
+  drawTableHead();
+  for(let i=0;i<lines.length;i++){
+   const x=lines[i],desc=doc.splitTextToSize(String(x.item.name||"Product"),75),rowH=Math.max(10,desc.length*4+4);
+   if(y+rowH>260){newPage();drawTableHead();}
+   doc.setTextColor(35,42,50);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.text(String(i+1),xs[0]+2,y+5);doc.text(desc,xs[1]+1,y+5);doc.text(String(x.quantity)+" "+(x.item.unit||"pcs"),xs[2]+1,y+5);doc.text(moneyText(x.price),xs[3]+1,y+5);doc.text(moneyText(x.quantity*x.price),R-1,y+5,{align:"right"});
+   y+=rowH;doc.setDrawColor(225,229,234);doc.line(L,y,R,y);
+  }
+  y+=9;if(y>250){newPage();}
+  const totalRow=(label,value,strong=false)=>{doc.setFont("helvetica",strong?"bold":"normal");doc.setFontSize(strong?11:9);doc.setTextColor(35,43,54);doc.text(label,132,y);doc.text(moneyText(value),R,y,{align:"right"});y+=strong?10:7;};
+  totalRow("Subtotal",subtotal);totalRow("GST ("+gstRate+"%)",tax);
+  doc.setFillColor(255,247,220);doc.roundedRect(126,y-2,68,13,2,2,"F");totalRow("GRAND TOTAL",total,true);y+=5;
+  if(el("quoteNotes").value.trim()){if(y>265)newPage();doc.setFont("helvetica","bold");doc.setFontSize(9);doc.text("TERMS & NOTES",L,y);y+=6;doc.setFont("helvetica","normal");doc.setFontSize(8);const noteLines=doc.splitTextToSize(el("quoteNotes").value.trim(),W);doc.text(noteLines,L,y);y+=noteLines.length*4+7;}
+  if(y>270)newPage();
+  doc.setDrawColor(220,224,229);doc.line(L,y,R,y);y+=7;doc.setFont("helvetica","bold");doc.setFontSize(9);doc.text("Thank you for considering "+companyName+".",L,y);doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(110,118,126);doc.text("This is a quotation and not a tax invoice. Prices and availability are subject to the validity stated above.",L,y+6);
+  const pages=doc.getNumberOfPages();for(let p=1;p<=pages;p++){doc.setPage(p);doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(120,125,130);doc.text("Service Kampany · Quotation · Page "+p+" of "+pages,105,290,{align:"center"});}
   const safe=String(customer.name||"Customer").replace(/[^a-z0-9_-]/gi,"_").slice(0,30),fileName="Service-Kampany-Quotation-"+safe+".pdf",file=new File([doc.output("blob")],fileName,{type:"application/pdf"});
-  const digits=String(customer.mobile||"").replace(/\D/g,"").replace(/^0+/,""),phone=digits.length===10?"91"+digits:digits;
+  const digits=String(customer.mobile||"").replace(/\\D/g,"").replace(/^0+/,""),phone=digits.length===10?"91"+digits:digits;
   if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:"Service Kampany Quotation",text:"Hello "+customer.name+", please find your quotation from Service Kampany attached."});}
-  else{doc.save(fileName);if(phone.length>=10)window.open("https://wa.me/"+phone+"?text="+encodeURIComponent("Hello "+customer.name+", please find the Service Kampany quotation PDF. Kindly attach the downloaded PDF."),"_blank","noopener");el("quoteMessage").textContent="PDF downloaded. Attach it in WhatsApp to send."; }
+  else{doc.save(fileName);if(phone.length>=10)window.open("https://wa.me/"+phone+"?text="+encodeURIComponent("Hello "+customer.name+", please find the Service Kampany quotation PDF. Kindly attach the downloaded PDF."),"_blank","noopener");el("quoteMessage").textContent="PDF downloaded. Attach it in WhatsApp to send.";}
  }catch(error){if(error?.name!=="AbortError")el("quoteMessage").textContent=error.message||"Could not prepare quotation.";}
  finally{btn.disabled=false;btn.textContent="Generate PDF & Share on WhatsApp";}
 }
+
 el("quoteCustomer").addEventListener("change",updateQuoteCustomerPreview);
 el("addQuoteLineButton").addEventListener("click",()=>addQuoteLine());
 el("quoteGst").addEventListener("change",updateQuoteTotal);
