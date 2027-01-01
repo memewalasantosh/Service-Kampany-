@@ -522,7 +522,7 @@ function renderCustomers() {
 }
 async function loadCustomers(){
  const {data,error}=await supabase.from("customers").select("id,name,mobile,address,area,purifier_brand,created_at").eq("company_id",companyId).order("created_at",{ascending:false}).limit(500);
- if(error)throw error;customerCache=data||[];renderCustomers();if(el("serviceCustomer"))renderServiceCustomerOptions();
+ if(error)throw error;customerCache=data||[];renderCustomers();if(el("serviceCustomer"))renderServiceCustomerOptions(el("serviceCustomer").value);if(el("invoiceCustomer"))renderInvoiceCustomerOptions(el("invoiceCustomer").value);if(el("amcCustomer"))renderAmcCustomerOptions(el("amcCustomer").value);if(el("quoteCustomer"))renderQuoteCustomerOptions();
 }
 let amcCache=[];let editingAmcId=null;
 function amcMessage(message,success=false){el("amcMessage").textContent=message||"";el("amcMessage").className=success?"success":"";}
