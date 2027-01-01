@@ -403,7 +403,7 @@ function renderCustomers() {
   if(!data.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=6;td.textContent=term?"No matching customers found.":"No customers added yet.";tr.append(td);tbody.append(tr);return;}
   for(const c of data){
     const tr=document.createElement("tr");
-    [c.name,c.mobile,c.area||c.address||"—",c.purifier_brand||"—",c.created_at?new Date(c.created_at).toLocaleDateString("en-IN"):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.append(td);});
+    [c.name,c.mobile,c.address||"—",c.purifier_brand||"—",c.created_at?new Date(c.created_at).toLocaleDateString("en-IN"):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.append(td);});
     const actions=document.createElement("td"),edit=document.createElement("button"),del=document.createElement("button");
     edit.type="button";edit.className="secondary";edit.textContent="Edit";edit.addEventListener("click",()=>beginEditCustomer(c));
     del.type="button";del.className="danger";del.textContent="Delete";del.style.marginLeft="6px";del.addEventListener("click",()=>deleteCustomer(c));
