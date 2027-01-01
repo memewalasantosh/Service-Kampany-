@@ -522,6 +522,7 @@ async function generateBusinessReport(){
   ]);
   for(const r of [iv,ex,po,items,mov,invoiceLines,purchaseLines,customers,suppliers])if(r.error)throw r.error;
   const invoices=iv.data||[],expenses=ex.data||[],purchases=(po.data||[]).filter(x=>x.status!=="cancelled"),inventory=items.data||[],movements=mov.data||[],invLines=invoiceLines.data||[],poLines=purchaseLines.data||[];
+  const soldLines=invLines.filter(x=>invoices.some(v=>v.id===x.invoice_id));
   const customerById=new Map((customers.data||[]).map(x=>[x.id,x])),supplierById=new Map((suppliers.data||[]).map(x=>[x.id,x])),itemById=new Map(inventory.map(x=>[x.id,x]));
   const sum=(a,k)=>a.reduce((n,x)=>n+Number(x[k]||0),0);
   let title,headers,rows=[],summary=[],detailSections=[];
