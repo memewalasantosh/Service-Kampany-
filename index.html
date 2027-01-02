@@ -533,8 +533,24 @@ async function shareAmcPdf(a){
  try{
   if(!window.jspdf?.jsPDF)throw new Error("PDF generator is not available. Please refresh and try again.");
   const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:"mm",format:"a4"});const left=18,right=192;let y=20;
-  doc.setFillColor(244,189,32);doc.rect(0,0,210,43,"F");doc.setTextColor(25,25,25);doc.setFont("helvetica","bold");doc.setFontSize(21);doc.text("SERVICE KAMPANY",left,19);doc.setFont("helvetica","normal");doc.setFontSize(9);doc.text("WE PURIFY YOUR WATER",left,26);doc.setFont("helvetica","bold");doc.setFontSize(15);doc.text("ANNUAL MAINTENANCE CONTRACT",left,37);
-  y=57;doc.setTextColor(30,30,30);
+  const company=companyProfile||{};
+  const companyName=company.name||"SERVICE KAMPANY";
+  const companyAddress=String(company.business_address||"").trim();
+  const companyMobile=String(company.business_mobile||"").trim();
+  const companyEmail=String(company.business_email||"").trim();
+  const companyGst=String(company.gstin||"").trim();
+  doc.setFillColor(244,189,32);doc.rect(0,0,210,36,"F");
+  doc.setTextColor(25,25,25);doc.setFont("helvetica","bold");doc.setFontSize(19);doc.text(companyName,left,16);
+  doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.text("WE PURIFY YOUR WATER",left,23);
+  doc.setFont("helvetica","bold");doc.setFontSize(13);doc.text("ANNUAL MAINTENANCE CONTRACT",left,32);
+  y=43;doc.setTextColor(55,55,55);doc.setFont("helvetica","normal");doc.setFontSize(8.5);
+  const contactLines=[];
+  if(companyAddress)contactLines.push("Address: "+companyAddress);
+  const contactLine=[companyMobile?"Mobile: "+companyMobile:"",companyEmail?"Email: "+companyEmail:""].filter(Boolean).join("  |  ");
+  if(contactLine)contactLines.push(contactLine);
+  if(companyGst)contactLines.push("GSTIN: "+companyGst);
+  for(const detail of contactLines){const wrapped=doc.splitTextToSize(detail,right-left);doc.text(wrapped,left,y);y+=wrapped.length*4+1;}
+  y+=5;doc.setDrawColor(220,220,220);doc.line(left,y,right,y);y+=10;doc.setTextColor(30,30,30);
   const line=(label,value)=>{doc.setFont("helvetica","bold");doc.setFontSize(10);doc.text(label,left,y);doc.setFont("helvetica","normal");const lines=doc.splitTextToSize(String(value||"—"),right-70);doc.text(lines,70,y);y+=Math.max(8,lines.length*5+2);};
   line("AMC Reference",String(a.id||"").slice(0,8).toUpperCase());line("Customer Name",a.customerName);line("Customer Mobile",a.customerMobile);
   doc.setDrawColor(220,220,220);doc.line(left,y,right,y);y+=10;doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text("CONTRACT DETAILS",left,y);y+=10;
