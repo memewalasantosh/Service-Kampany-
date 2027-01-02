@@ -557,9 +557,20 @@ function beginEditCustomer(c){
 }
 function cancelCustomerEdit(){editingCustomerId=null;el("customerForm").reset();el("customerBrandOther").value="";el("customerBrandOther").hidden=true;el("saveCustomerButton").textContent="Save Customer";el("cancelCustomerEdit").hidden=true;appMessage("");}
 async function deleteCustomer(c){
- if(!window.confirm("Delete customer "+c.name+"? This cannot be undone."))return;
- try{const {error}=await supabase.from("customers").delete().eq("id",c.id).eq("company_id",companyId);if(error)throw error;if(editingCustomerId===c.id)cancelCustomerEdit();appMessage("Customer deleted.",true);await Promise.all([loadCustomers(),refreshDashboard()]);}
- catch(error){appMessage(error.message||"Could not delete customer.");}
+ try{
+  const linkedTables=["service_records","filter_replacements","amc_contracts","invoices","payments"];
+  const checks=await Promise.all(linkedTables.map(table=>supabase.from(table).select("id",{count:"exact",head:true}).eq("customer_id",c.id).eq("company_id",companyId)));
+  const linked=checks.some(result=>result.error||Number(result.count||0)>0);
+  if(linked){
+   appMessage("This customer has linked service, filter replacement, AMC, invoice or payment history. To protect your business records, this customer cannot be deleted. Use Edit Customer to update the details instead.");
+   return;
+  }
+  if(!window.confirm("Delete customer "+c.name+"? This cannot be undone."))return;
+  const {error}=await supabase.from("customers").delete().eq("id",c.id).eq("company_id",companyId);
+  if(error)throw error;
+  if(editingCustomerId===c.id)cancelCustomerEdit();
+  appMessage("Customer deleted.",true);await Promise.all([loadCustomers(),refreshDashboard()]);
+ }catch(error){appMessage(error.message||"Could not delete customer.");}
 }
 el("customerBrand").addEventListener("change",()=>{const isOther=el("customerBrand").value==="Other";el("customerBrandOther").hidden=!isOther;if(isOther)el("customerBrandOther").focus();else el("customerBrandOther").value="";});
  el("customerSearch").addEventListener("input",renderCustomers);
