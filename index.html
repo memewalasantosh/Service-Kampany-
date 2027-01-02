@@ -532,35 +532,58 @@ function renderAmcs(){const term=(el("amcSearch")?.value||"").trim().toLowerCase
 async function shareAmcPdf(a){
  try{
   if(!window.jspdf?.jsPDF)throw new Error("PDF generator is not available. Please refresh and try again.");
-  const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:"mm",format:"a4"});const left=18,right=192;let y=20;
-  const company=companyProfile||{};
-  const companyName=company.name||"SERVICE KAMPANY";
-  const companyAddress=String(company.business_address||"").trim();
-  const companyMobile=String(company.business_mobile||"").trim();
-  const companyEmail=String(company.business_email||"").trim();
-  const companyGst=String(company.gstin||"").trim();
-  doc.setFillColor(244,189,32);doc.rect(0,0,210,36,"F");
-  doc.setTextColor(25,25,25);doc.setFont("helvetica","bold");doc.setFontSize(19);doc.text(companyName,left,16);
-  doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.text("WE PURIFY YOUR WATER",left,23);
-  doc.setFont("helvetica","bold");doc.setFontSize(13);doc.text("ANNUAL MAINTENANCE CONTRACT",left,32);
-  y=43;doc.setTextColor(55,55,55);doc.setFont("helvetica","normal");doc.setFontSize(8.5);
-  const contactLines=[];
-  if(companyAddress)contactLines.push("Address: "+companyAddress);
-  const contactLine=[companyMobile?"Mobile: "+companyMobile:"",companyEmail?"Email: "+companyEmail:""].filter(Boolean).join("  |  ");
-  if(contactLine)contactLines.push(contactLine);
-  if(companyGst)contactLines.push("GSTIN: "+companyGst);
-  for(const detail of contactLines){const wrapped=doc.splitTextToSize(detail,right-left);doc.text(wrapped,left,y);y+=wrapped.length*4+1;}
-  y+=5;doc.setDrawColor(220,220,220);doc.line(left,y,right,y);y+=10;doc.setTextColor(30,30,30);
-  const line=(label,value)=>{doc.setFont("helvetica","bold");doc.setFontSize(10);doc.text(label,left,y);doc.setFont("helvetica","normal");const lines=doc.splitTextToSize(String(value||"—"),right-70);doc.text(lines,70,y);y+=Math.max(8,lines.length*5+2);};
-  line("AMC Reference",String(a.id||"").slice(0,8).toUpperCase());line("Customer Name",a.customerName);line("Customer Mobile",a.customerMobile);
-  doc.setDrawColor(220,220,220);doc.line(left,y,right,y);y+=10;doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text("CONTRACT DETAILS",left,y);y+=10;
-  line("AMC Plan",a.plan_name);line("Contract Start Date",dateValue(a.start_date));line("Contract End Date",dateValue(a.end_date));line("Contract Amount","INR "+Number(a.total_amount||0).toLocaleString("en-IN"));line("Contract Status",a.status||"active");
-  y+=4;doc.setFont("helvetica","bold");doc.setFontSize(11);doc.text("INCLUDED SERVICES / TERMS",left,y);y+=8;doc.setFont("helvetica","normal");doc.setFontSize(10);const terms=doc.splitTextToSize(String(a.terms_and_conditions||"Services and visit schedule as agreed with the customer."),right-left);doc.text(terms,left,y);y+=terms.length*5+14;
-  if(y>270){doc.addPage();y=20;}doc.setDrawColor(210,210,210);doc.line(left,y,right,y);y+=10;doc.setFont("helvetica","bold");doc.text("Customer Acknowledgement",left,y);doc.setFont("helvetica","normal");doc.text("I acknowledge the AMC plan and terms mentioned above.",left,y+7);doc.text("For Service Kampany",left,Math.min(y+28,280));doc.text("Authorized Signatory",left,Math.min(y+39,290));
-  const safeName=String(a.customerName||"Customer").replace(/[^a-z0-9_-]/gi,"_").slice(0,30);const fileName="Service-Kampany-AMC-"+safeName+".pdf";const blob=doc.output("blob");const file=new File([blob],fileName,{type:"application/pdf"});
+  const {jsPDF}=window.jspdf,doc=new jsPDF({unit:"mm",format:"a4"});
+  const company=companyProfile||{},name=company.name||"SERVICE KAMPANY";
+  const address=String(company.business_address||"").trim(),mobile=String(company.business_mobile||"").trim(),email=String(company.business_email||"").trim(),gst=String(company.gstin||"").trim();
+  const L=17,R=193,W=176;let y=0;
+  const navy=[25,42,62],gold=[239,184,45],ink=[39,48,58],muted=[102,112,122],lineColor=[220,225,230],pale=[246,248,250];
+  const money=v=>"INR "+Number(v||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const text=(v,x,yy,size=9,style="normal",color=ink)=>{doc.setFont("helvetica",style);doc.setFontSize(size);doc.setTextColor(...color);doc.text(String(v??"—"),x,yy);};
+  const wrapped=(v,x,yy,width,size=9,style="normal",color=ink)=>{doc.setFont("helvetica",style);doc.setFontSize(size);doc.setTextColor(...color);const lines=doc.splitTextToSize(String(v||"—"),width);doc.text(lines,x,yy);return lines.length;};
+  const section=(label,yy)=>{doc.setFillColor(...navy);doc.roundedRect(L,yy,W,8,1.5,1.5,"F");text(label,L+4,yy+5.5,9,"bold",[255,255,255]);};
+  const field=(label,value,x,yy,width)=>{text(label.toUpperCase(),x,yy,7,"bold",muted);wrapped(value,x,yy+6,width,9,"bold",ink);};
+  // Premium corporate masthead
+  doc.setFillColor(...navy);doc.rect(0,0,210,43,"F");doc.setFillColor(...gold);doc.rect(0,0,210,3,"F");
+  text(name.toUpperCase(),L,15,19,"bold",[255,255,255]);text("WE PURIFY YOUR WATER",L,21,8,"normal",[220,228,236]);
+  doc.setFillColor(...gold);doc.roundedRect(L,27,61,9,1.5,1.5,"F");text("AMC AGREEMENT",L+4,33,8,"bold",navy);
+  text("CUSTOMER SERVICE • WATER PURIFICATION",R,15,7,"bold",[220,228,236]);text("ANNUAL MAINTENANCE CONTRACT",R,22,9,"bold",[255,255,255],);
+  y=51;
+  const companyRows=[];if(address)companyRows.push("Address: "+address);const contact=[mobile?"Mobile: "+mobile:"",email?"Email: "+email:""].filter(Boolean).join("   |   ");if(contact)companyRows.push(contact);if(gst)companyRows.push("GSTIN: "+gst);
+  doc.setFillColor(...pale);doc.roundedRect(L,y,W,Math.max(13,companyRows.length*4.5+5),2,2,"F");let cy=y+6;
+  for(const row of companyRows){const n=wrapped(row,L+4,cy,W-8,8,"normal",muted);cy+=n*4+1;}
+  y+=Math.max(13,companyRows.length*4.5+5)+8;
+  // Contract identifier and issue date
+  doc.setFillColor(...gold);doc.roundedRect(L,y,2,17,1,1,"F");
+  field("AMC Reference",String(a.id||"").slice(0,8).toUpperCase(),L+7,y+5,75);
+  field("Document Status",String(a.status||"active").toUpperCase(),L+94,y+5,70);
+  y+=25;
+  section("01  CUSTOMER INFORMATION",y);y+=15;
+  field("Customer Name",a.customerName,L,y,82);field("Mobile Number",a.customerMobile,L+94,y,82);y+=20;
+  section("02  CONTRACT SUMMARY",y);y+=14;
+  // two-column contract details
+  const col2=L+91;
+  field("AMC Plan",a.plan_name,L,y,82);field("Contract Amount",money(a.total_amount),col2,y,82);y+=20;
+  field("Contract Start Date",dateValue(a.start_date),L,y,82);field("Contract End Date",dateValue(a.end_date),col2,y,82);y+=21;
+  doc.setFillColor(250,247,237);doc.roundedRect(L,y,W,19,2,2,"F");
+  text("TOTAL CONTRACT VALUE",L+5,y+7,7,"bold",muted);text(money(a.total_amount),L+5,y+14,14,"bold",navy);
+  text("Coverage period",col2,y+7,7,"bold",muted);text(dateValue(a.start_date)+"  to  "+dateValue(a.end_date),col2,y+14,8,"bold",ink);y+=27;
+  section("03  INCLUDED SERVICES & TERMS",y);y+=14;
+  const terms=String(a.terms_and_conditions||"Services and visit schedule as agreed with the customer.");
+  const termLines=wrapped(terms,L+2,y,W-4,9,"normal",ink);y+=termLines*5+9;
+  if(y>235){doc.addPage();y=22;}
+  section("04  ACKNOWLEDGEMENT & AUTHORISATION",y);y+=15;
+  const ack="I acknowledge the AMC plan, coverage period, contract amount and service terms stated in this agreement.";
+  const ackLines=wrapped(ack,L+2,y,W-4,8.5,"normal",ink);y+=ackLines*4.5+18;
+  doc.setDrawColor(...lineColor);doc.line(L,y,L+68,y);doc.line(R-68,y,R,y);
+  text("Customer Signature",L,y+6,8,"bold",muted);text("For "+name,R-68,y+6,8,"bold",muted);text("Date: __________________",L,y+13,7.5,"normal",muted);text("Authorised Signatory",R-68,y+13,7.5,"normal",muted);
+  // restrained footer and page number
+  doc.setFillColor(...navy);doc.rect(0,282,210,15,"F");doc.setFillColor(...gold);doc.rect(0,282,210,1,"F");
+  text(name+"  |  "+(mobile||email||"Customer Support"),L,291,7.5,"normal",[255,255,255]);text("Thank you for choosing us.",R,291,7.5,"bold",[255,255,255]);
+  const safeName=String(a.customerName||"Customer").replace(/[^a-z0-9_-]/gi,"_").slice(0,30),fileName="Service-Kampany-AMC-"+safeName+".pdf";
+  const blob=doc.output("blob"),file=new File([blob],fileName,{type:"application/pdf"});
   if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:"Service Kampany AMC Contract",text:"Your AMC contract from Service Kampany"});}
-  else{doc.save(fileName);alert("AMC PDF downloaded. Attach this PDF in WhatsApp and send it to the customer.");}
- }catch(error){if(error?.name!=="AbortError")alert(error.message||"Could not create or share the AMC PDF.");}
+  else{doc.save(fileName);const digits=String(a.customerMobile||"").replace(/\\D/g,"");if(digits.length>=10)window.open("https://wa.me/"+(digits.length===10?"91"+digits:digits)+"?text="+encodeURIComponent("Your AMC contract from Service Kampany is ready. Please find the PDF attached."),"_blank","noopener");}
+ }catch(error){amcMessage(error.message||"Could not create AMC PDF.");}
 }
 function beginEditAmc(a){editingAmcId=a.id;renderAmcCustomerOptions(a.customer_id||"");el("amcPlan").value=a.plan_name||"";el("amcStart").value=dateValue(a.start_date);el("amcEnd").value=dateValue(a.end_date);el("amcAmount").value=Number(a.total_amount||0);el("amcStatus").value=a.status||"active";el("amcTerms").value=a.terms_and_conditions||"";el("amcFormTitle").textContent="Edit AMC Contract";el("saveAmcButton").textContent="Update AMC";el("cancelAmcEdit").hidden=false;amcMessage("Editing AMC for "+a.customerName);}
 function cancelAmcEdit(){editingAmcId=null;el("amcForm").reset();el("amcAmount").value="0";el("amcStatus").value="active";el("amcFormTitle").textContent="Add AMC Contract";el("saveAmcButton").textContent="Save AMC";el("cancelAmcEdit").hidden=true;renderAmcCustomerOptions();amcMessage("");}
